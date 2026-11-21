@@ -1,7 +1,7 @@
 import { cloneKeyframeMap, normaliseTrack, type KeyframeMap } from '../keyframes/keyframes'
 import { cloneModulationMap } from '../modulation/apply'
 import type { EffectInstance, EffectManifest, ImageSize, ParamSpec, ParamValue } from './types'
-import { parseCurve } from './curves'
+import { parseShapedCurve } from './curves'
 import { parseGradient } from '../gradients/gradient'
 
 /** A parameter's default for an image of `size` (points are fractions of it). */
@@ -29,7 +29,7 @@ export function sanitiseValue(spec: ParamSpec, value: unknown, size: ImageSize):
     case 'point':
       return Array.isArray(value) && value.length === 2 && value.every((v) => typeof v === 'number' && Number.isFinite(v)) ? [value[0] as number, value[1] as number] : fallback
     case 'curve':
-      return typeof value === 'string' && parseCurve(value) ? value : fallback
+      return typeof value === 'string' && parseShapedCurve(value, spec.shape) !== null ? value : fallback
     case 'gradient':
       return typeof value === 'string' && parseGradient(value) ? value : fallback
     case 'lut':

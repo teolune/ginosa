@@ -298,6 +298,12 @@ export class Player extends Observable {
   /** Tests: called as a frame is shown on the monitor and a mirror, while both canvases can still be read (the same task). */
   mirrorProbe: ((monitor: HTMLCanvasElement, mirror: HTMLCanvasElement) => void) | null = null
 
+  /**
+   * Called with each frame as it's shown, the composite in its own values (M16: the Colour Scopes
+   * read it). A tap must copy what it needs at once: the texture is drawn over by later frames.
+   */
+  readonly frameTaps = new Set<(texture: GPUTexture) => void>()
+
   /** A frame on the monitor and its mirrors. */
   private show(texture: GPUTexture): void {
     if (!this.compositor || !this.context) return
@@ -306,6 +312,7 @@ export class Player extends Observable {
       this.showOn(canvas, context, texture)
       if (this.mirrorProbe && this.canvas) this.mirrorProbe(this.canvas, canvas)
     }
+    for (const tap of this.frameTaps) tap(texture)
   }
 
   private showOn(canvas: HTMLCanvasElement, context: GPUCanvasContext, texture: GPUTexture): void {

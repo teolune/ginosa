@@ -32,6 +32,9 @@ import { datamoshBakeTest } from '../playback/datamosh-bake-test'
 import { syncTest } from '../multicam/sync-test'
 import { multicamUi } from '../multicam/multicam-ui'
 import { multicamAutoTest } from '../multicam/multicam-auto-test'
+import { runGradingGpuTest } from '../grading/grading-gpu-test'
+import { gradingExportTest } from '../grading/grading-export-test'
+import { gradingUiTest } from '../grading/grading-ui-test'
 import { multicamTest } from '../multicam/multicam-test'
 import { datamoshFootage } from '../playback/datamosh-footage'
 import { effectsPerf } from '../playback/effects-perf'
@@ -633,6 +636,29 @@ async function runSnapshotScenario(scenario: string): Promise<void> {
     case 'gradientmapgpu': {
       // M13: Gradient Map on the GPU against its CPU maths.
       await window.ginosa.snapshot.report(await runGradientMapGpuTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
+      break
+    }
+    case 'exportgrading': {
+      // M16 end to end: the three grading effects on an adjustment layer, preview and export against the CPU maths.
+      await mediaController.importPaths((await window.ginosa.snapshot.testMedia()).filter((f) => /patches_rec709\.mov$/.test(f)), null)
+      await wait(1500)
+      await window.ginosa.snapshot.report(await gradingExportTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
+      workspaceController.open('effect-controls')
+      timelineController.zoomToFit()
+      await wait(1200)
+      break
+    }
+    case 'gradingui': {
+      // M16 through the app: the Colour Scopes on a known picture, the wheels, a hue curve, Pick Colour and Show Mask.
+      await mediaController.importPaths((await window.ginosa.snapshot.testMedia()).filter((f) => /patches_rec709\.mov$/.test(f)), null)
+      await wait(1500)
+      await window.ginosa.snapshot.report(await gradingUiTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
+      await wait(1200)
+      break
+    }
+    case 'gradinggpu': {
+      // M16: Colour Wheels, Hue Curves and HSL Secondary on the GPU against their CPU maths.
+      await window.ginosa.snapshot.report(await runGradingGpuTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
       break
     }
     case 'colourlightgpu': {

@@ -6,6 +6,7 @@ import { player, type PlaybackResolution } from '../playback/player'
 import { timelineController } from '../timeline/timeline-controller'
 import { MaskOverlay } from '../masks/MaskOverlay'
 import { MulticamOverlay } from '../multicam/MulticamOverlay'
+import { ColourPickOverlay } from '../grading/ColourPickOverlay'
 import { workspaceController } from '../state/workspace'
 import type { Frame } from '../workspace/layout'
 
@@ -97,6 +98,7 @@ export function ProgramMonitor({ frame = 'landscape' }: { frame?: Frame }) {
           <canvas ref={canvasRef} className="monitor-canvas" width={settings.width} height={settings.height} />
           <MaskOverlay width={settings.width} height={settings.height} />
           <MulticamOverlay />
+          <ColourPickOverlay />
           {player.message && <span className="monitor-message small">{player.message}</span>}
           {player.showStats && (
             <div className="monitor-stats mono">

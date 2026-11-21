@@ -5,8 +5,10 @@ import type { CurveParam, EffectInstance, EffectManifest, GradientParam, ParamSp
 import { BLACK_WHITE, GRADIENT_METHODS, parseGradient, type GradientMethod } from '@engine/gradients/gradient'
 import { gradientController } from '../gradients/gradient-controller'
 import { GradientPopover, gradientCss } from '../gradients/GradientViews'
-import { IDENTITY_CURVE, parseCurve } from '@engine/effects/curves'
+import { parseShapedCurve } from '@engine/effects/curves'
 import { CHANNEL_COLOURS, CurveEditor } from './CurveEditor'
+import { ColourWheel } from './ColourWheel'
+import { colourPicker } from '../grading/colour-picker'
 import { StepsKnob } from './StepsKnob'
 import { LutControl } from './LutControl'
 import { TrackControl } from './TrackControl'
@@ -568,14 +570,15 @@ function ParamControl({ spec, value, onChange, disabled, readout }: { spec: Para
     case 'channel':
       return null
     case 'curve': {
-      const points = parseCurve(String(value ?? spec.default))
-      const straight = String(value ?? spec.default) === IDENTITY_CURVE
+      const points = parseShapedCurve(String(value ?? spec.default), spec.shape)
+      const level = spec.shape === 'flat' || spec.shape === 'hue'
+      const untouched = String(value ?? spec.default) === spec.default
       return (
         <span className="muted small">
-          {straight ? 'Straight' : `${points?.length ?? 2} points`}
-          {!straight && (
-            <button className="button compact" style={{ marginLeft: 8 }} disabled={disabled} title={`Make the ${spec.label} curve straight again`} onClick={() => onChange(IDENTITY_CURVE)}>
-              Straighten
+          {untouched ? (level ? 'Flat' : 'Straight') : `${points?.length ?? 2} points`}
+          {!untouched && (
+            <button className="button compact" style={{ marginLeft: 8 }} disabled={disabled} title={level ? `Make the ${spec.label} curve flat again (no change)` : `Make the ${spec.label} curve straight again`} onClick={() => onChange(spec.default)}>
+              {level ? 'Flatten' : 'Straighten'}
             </button>
           )}
         </span>
@@ -615,7 +618,7 @@ function ParamRow({ clip, effect, spec, locked }: { clip: Clip; effect: EffectIn
       label={spec.label}
       locked={locked}
       help={spec.help}
-      below={spec.type === 'curve' ? (value, onChange) => <CurveEditor value={String(value)} onChange={onChange} colour={CHANNEL_COLOURS[spec.id] ?? CHANNEL_COLOURS['master']!} disabled={locked} label={spec.label} /> : undefined}
+      below={spec.type === 'curve' ? (value, onChange) => <CurveEditor value={String(value)} onChange={onChange} colour={CHANNEL_COLOURS[spec.id] ?? CHANNEL_COLOURS['master']!} disabled={locked} label={spec.label} shape={spec.shape} axis={spec.axis} changes={spec.changes} /> : undefined}
     >
       {(value, onChange) => {
         const manifest = effectById(effect.effectId)
@@ -631,6 +634,22 @@ function ParamRow({ clip, effect, spec, locked }: { clip: Clip; effect: EffectIn
 }
 
 /** A group made only of curves (Curves' RGB, Red, Green, Blue): tabs, one editor at a time. */
+/** Pick Colour (M16): the next click on the Program monitor sets the effect from the colour there. */
+function PickColourRow({ clip, effect, locked }: { clip: Clip; effect: EffectInstance; locked: boolean }) {
+  useObservable(colourPicker)
+  const waiting = colourPicker.target?.effectId === effect.id
+  return (
+    <div className="fx-row pick-colour-row">
+      <button className={`button compact ${waiting ? 'active' : ''}`} disabled={locked} aria-pressed={waiting} title="Pick Colour: click a colour in the Program monitor and the key is centred on it (Esc cancels)" onClick={() => colourPicker.start(clip.id, effect.id)}>
+        {waiting ? 'Click the Program monitor…' : 'Pick Colour'}
+      </button>
+    </div>
+  )
+}
+
+/** A hue curve's tab dot: the hues round the wheel. */
+const HUE_DOT = 'conic-gradient(#ff5a5a, #ffd24a, #5ad65a, #4ad2ff, #5a6bff, #e05aff, #ff5a5a)'
+
 function CurveTabs({ clip, effect, specs, locked }: { clip: Clip; effect: EffectInstance; specs: CurveParam[]; locked: boolean }) {
   const [shown, setShown] = useState(specs[0]!.id)
   const spec = specs.find((s) => s.id === shown) ?? specs[0]!
@@ -638,10 +657,10 @@ function CurveTabs({ clip, effect, specs, locked }: { clip: Clip; effect: Effect
     <>
       <div className="curve-tabs" role="tablist" aria-label="Curve">
         {specs.map((s) => {
-          const changed = String(effect.params[s.id] ?? s.default) !== IDENTITY_CURVE || (effect.keyframes[s.id]?.length ?? 0) > 0
+          const changed = String(effect.params[s.id] ?? s.default) !== s.default || (effect.keyframes[s.id]?.length ?? 0) > 0
           return (
             <button key={s.id} role="tab" aria-selected={s.id === spec.id} className={`curve-tab ${s.id === spec.id ? 'active' : ''}`} title={changed ? `${s.label} (changed)` : s.label} onClick={() => setShown(s.id)}>
-              <span className="curve-tab-dot" style={{ background: CHANNEL_COLOURS[s.id] ?? CHANNEL_COLOURS['master'] }} />
+              <span className="curve-tab-dot" style={{ background: s.axis === 'hue' ? HUE_DOT : s.axis === 'luma' ? 'linear-gradient(90deg, #000, #fff)' : s.axis === 'sat' ? 'linear-gradient(90deg, #888, #e0563f)' : (CHANNEL_COLOURS[s.id] ?? CHANNEL_COLOURS['master']) }} />
               {s.label}
               {changed && <span className="fx-group-changed">●</span>}
             </button>
@@ -678,6 +697,7 @@ function ParamGroup({ clip, effect, manifest, group, specs, locked }: { clip: Cl
   const [open, setOpen] = useState(!manifest.closedGroups?.includes(group))
   const changed = specs.some((s) => JSON.stringify(effect.params[s.id] ?? null) !== JSON.stringify(s.default) || (effect.keyframes[s.id]?.length ?? 0) > 0 || (effect.modulation[s.id]?.length ?? 0) > 0)
   const curves = specs.every((s) => s.type === 'curve') && specs.length > 1
+  const wheel = manifest.wheels?.find((w) => w.group === group)
   return (
     <div className="fx-group">
       <div className="fx-group-head" onClick={() => setOpen(!open)}>
@@ -693,6 +713,8 @@ function ParamGroup({ clip, effect, manifest, group, specs, locked }: { clip: Cl
       </div>
       {open && (
         <div className="fx-group-body">
+          {manifest.pickColour && group === manifest.params[0]?.group && <PickColourRow clip={clip} effect={effect} locked={locked} />}
+          {wheel && <ColourWheel clip={clip} effect={effect} wheel={wheel} locked={locked} label={group} />}
           {curves ? <CurveTabs clip={clip} effect={effect} specs={specs as CurveParam[]} locked={locked} /> : specs.filter((spec) => applies(effect, spec)).map((spec) => <ParamRow key={spec.id} clip={clip} effect={effect} spec={spec} locked={locked} />)}
         </div>
       )}

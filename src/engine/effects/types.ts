@@ -2,6 +2,7 @@ import type { BeatGrid, BlendMode } from '../project/model'
 import type { KeyframeMap } from '../keyframes/keyframes'
 import type { ModulationMap } from '../modulation/types'
 import type { MaskRef } from '../masks/types'
+import type { CurveShape } from './curves'
 
 /**
  * What an effect module declares (one folder per effect in src/effects/<id>/: a
@@ -77,6 +78,14 @@ export interface PointParam extends ParamBase {
 export interface CurveParam extends ParamBase {
   type: 'curve'
   default: string
+  /**
+   * M16: `tone` (the default) runs from black to white; `flat` and `hue` are a level, 0.5 where
+   * nothing changes ('' untouched), `hue` wrapping around (Hue Curves). curves.ts.
+   */
+  shape?: CurveShape
+  /** Flat and hue curves (M16): what x is (the editor's strip) and what y changes (its readout). */
+  axis?: 'hue' | 'luma' | 'sat'
+  changes?: 'saturation' | 'hue' | 'lightness'
 }
 
 /**
@@ -163,6 +172,17 @@ export interface EffectManifest {
    * shader the last, with `prepassLoad(texel)` and `prepassSize()`.
    */
   passes?: readonly EffectPass[]
+  /**
+   * Colour wheels (M16): Effect Controls draws a wheel at the top of each group named, whose puck
+   * sets the hue (an angle: clockwise from the top, as on the vectorscope) and amount (0–100)
+   * parameters, with the luminance parameter as a slider beside it.
+   */
+  wheels?: ReadonlyArray<{ group: string; hue: string; amount: string; luma?: string }>
+  /**
+   * Pick Colour (M16: HSL Secondary): Effect Controls shows a button that takes a colour from
+   * the Program monitor (display R′G′B′, 0–1) and sets these parameters from it (one undo step).
+   */
+  pickColour?(rgb: readonly [number, number, number], params: Record<string, ParamValue>): Record<string, ParamValue>
   /** Parameter groups Effect Controls shows folded at first (e.g. Levels' Red, Green, Blue). */
   closedGroups?: readonly string[]
   /**

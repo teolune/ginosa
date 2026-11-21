@@ -5,7 +5,7 @@ import type { BlendMode } from '@engine/project/model'
 import blendSource from './blend.wgsl?raw'
 import maskSource from './mask.wgsl?raw'
 import type { Affine } from '@engine/timeline/motion'
-import { CURVE_SAMPLES, curveTable } from '@engine/effects/curves'
+import { CURVE_SAMPLES, shapedCurveTable } from '@engine/effects/curves'
 import { GRADIENT_SAMPLES, gradientTable } from '@engine/gradients/evaluate'
 import { GRADIENT_METHODS, type GradientMethod } from '@engine/gradients/gradient'
 
@@ -75,7 +75,7 @@ export function packData(manifest: EffectManifest, params: Record<string, ParamV
   const { curves, gradients, gradientBase, length } = dataLayout(manifest)
   if (length === 0) return null
   const out = new Float32Array(length)
-  curves.forEach((spec, i) => out.set(curveTable(String(params[spec.id] ?? spec.default)), i * CURVE_SAMPLES))
+  curves.forEach((spec, i) => out.set(shapedCurveTable(String(params[spec.id] ?? spec.default), spec.type === 'curve' ? spec.shape : 'tone'), i * CURVE_SAMPLES))
   gradients.forEach((spec, i) => {
     if (spec.type !== 'gradient') return
     out.set(gradientTable(String(params[spec.id] ?? spec.default), methodOf(manifest, spec.methodParam, params)), gradientBase + i * GRADIENT_SAMPLES * 4)

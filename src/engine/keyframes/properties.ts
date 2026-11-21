@@ -3,7 +3,7 @@ import type { EffectInstance, ParamSpec, ParamValue } from '../effects/types'
 import type { Clip } from '../project/model'
 import type { Ticks } from '../time'
 import { CommandError } from '../project/commands'
-import { parseCurve } from '../effects/curves'
+import { parseShapedCurve } from '../effects/curves'
 import { parseGradient } from '../gradients/gradient'
 import { isLutPath } from '../effects/params'
 import { components, evaluate, putKeyframe, type Keyframe } from './keyframes'
@@ -161,7 +161,7 @@ export function clampValue(spec: PropertySpec, value: ParamValue): ParamValue | 
     const p = spec.param
     if (p?.type === 'choice') return typeof value === 'string' && p.options.some((o) => o.id === value) ? value : null
     if (p?.type === 'toggle') return typeof value === 'boolean' ? value : null
-    if (p?.type === 'curve') return typeof value === 'string' && parseCurve(value) ? value : null
+    if (p?.type === 'curve') return typeof value === 'string' && parseShapedCurve(value, p.shape) ? value : null
     if (p?.type === 'gradient') return typeof value === 'string' && parseGradient(value) ? value : null
     if (p?.type === 'lut') return typeof value === 'string' && isLutPath(value) ? value : null
     if (p?.type === 'track' || p?.type === 'channel') return typeof value === 'string' ? value : null

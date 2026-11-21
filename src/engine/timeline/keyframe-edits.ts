@@ -406,3 +406,18 @@ function notesFor(sequence: Sequence, media: MediaItem[], refs: PropertyRef[]): 
 }
 
 export { MAX_SPEED_PERCENT }
+
+/**
+ * Several values of one effect at once (M16: a colour wheel's puck sets its hue and amount), each
+ * as setValue would (a keyframe at `at` where it's animated). A drag (`stroke`) is one undo step.
+ */
+export function setValues(clipId: string, effectId: string, values: Record<string, ParamValue>, at: Ticks, label: string, stroke: string | null = null, newId: IdFactory = defaultId): TimelineCommand {
+  const command = timelineCommand(label, (draft, c) => {
+    const sequence = draft.sequence
+    const clip = editableClip(sequence, clipId)
+    for (const [param, value] of Object.entries(values)) writeValueAt(clip, effectId, param, value, at - clip.start, frameTicks(sequence), newId)
+    c.notice = notesFor(sequence, draft.media, Object.keys(values).map((param) => ({ clipId, effectId, param })))
+  })
+  if (stroke) command.coalesceKey = `values:${stroke}`
+  return command
+}

@@ -156,6 +156,17 @@ export const WINDOW_SPECS: WindowSpec[] = [
     defaultDocked: false
   },
   {
+    // M16: waveform, parade, vectorscope and histogram of the Program monitor's picture.
+    id: 'colour-scopes',
+    title: 'Colour Scopes',
+    shortcut: 'Alt+Shift+8',
+    defaultRect: { x: 520, y: 140, w: 600, h: 520 },
+    minSize: { w: 360, h: 300 },
+    dockable: true,
+    defaultOpen: false,
+    defaultDocked: false
+  },
+  {
     id: 'export',
     title: 'Export',
     shortcut: 'Alt+8',

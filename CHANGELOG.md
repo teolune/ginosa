@@ -1,5 +1,18 @@
 # Changelog
 
+## Grading (M16, 21 Nov 2026)
+
+- **Colour Wheels** (Effects › Colour & Light): Shadows, Midtones and Highlights wheels, as in Lumetri. Drag a wheel's puck towards a colour (double-click to centre it), and the slider beside it for luminance. Underneath they are lift, gamma and gain, and a colour push doesn't change brightness. Each wheel is three ordinary values (hue, amount, luminance), so each keyframes and can be linked to the Channel Rack or the music.
+- **Hue Curves:** Hue vs Sat, Hue vs Hue, Hue vs Luma, Luma vs Sat and Sat vs Sat, in tabs, as Lumetri's hue saturation curves. Each starts as a flat line, the middle changing nothing; the hue curves show the hues along the bottom and wrap round. The first click adds a point with a level point either side, so dragging it bends the curve only there. They work on OKLab hue, chroma and lightness, so turning a hue keeps its brightness.
+- **HSL Secondary:** picks out colours by hue, saturation and lightness (each a range with soft edges, each on or off) and corrects just those: a wheel, temperature, tint, contrast, sharpen and saturation. **Pick Colour**, then click the Program monitor, centres the key on the colour there. Denoise and Blur soften the key; **Show Mask** shows it (colour on grey, colour on black, white on black); Invert corrects everything else.
+- **Colour Scopes** (Window › Colour Scopes, ⌥⇧8): waveform (luma or RGB), RGB parade, vectorscope (75% targets and the skin-tone line) and histogram, of the Program monitor's picture, updating while it plays. Turn each on or off; a brightness slider for the traces.
+- **Curves:** a click in a curve graph no longer scrolls Effect Controls first (it could put the point in the wrong place when the graph was half out of view).
+- **Measured:**
+  - `gradinggpu` (`"verdict":"pass"`): 26 cases of the three effects on 16 colours, and all three stacked, match their CPU maths on the GPU to within 0.0025. On a 4K frame: Colour Wheels 0.3 ms, Hue Curves 0.8 ms, HSL Secondary 1.5 ms (8 ms with Denoise 100, Blur 40 px and Sharpen) beyond the 1.3 ms of no effect.
+  - `exportgrading` (`"verdict":"pass"`): the three on an adjustment layer over the patches, keyed on the red patch: the preview within 0.0008 of the maths and the 10-bit export within 0.002; HSL Secondary changed the red patch (by 0.23) and no other.
+  - `gradingui` (`"verdict":"pass"`): the scopes put each of the five patches at its exact luma on the waveform, on its place on the vectorscope and in its histogram bin, and read 10 pictures in a second of playing. A drag on the Shadows wheel set 90°, 50%; its slider +50 (each one undo step). A click on Hue vs Sat added the point with its two level points. Pick Colour on the red patch centred the key on its hue, and White on Black showed it white and the rest black.
+  - Tests: 504 (17 new: curve shapes and wrapping, each effect against expected behaviour, Pick Colour's key, and the scopes on flat patches).
+
 ## Multi-camera, as your design (20 Nov 2026)
 
 - **Opening it:** the Control Panel's new **Multi-Camera** button (a camera in a viewfinder), or right-click a clip on the timeline › **Add to Multi-Camera** (also on files in the Media panel). Clips go into the group, made the first time, lined up with the song on A1 by their sound.

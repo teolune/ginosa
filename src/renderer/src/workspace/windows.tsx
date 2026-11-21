@@ -16,6 +16,7 @@ import { PlaybackTestWindow } from '../windows/PlaybackTestWindow'
 import { ProjectSettingsWindow } from '../windows/ProjectSettingsWindow'
 import { SourceMonitorWindow } from '../windows/SourceMonitorWindow'
 import { MulticamWindow } from '../multicam/MulticamWindow'
+import { ColourScopesWindow } from '../scopes/ColourScopesWindow'
 
 /** Window contents by id. New windows (Effects Library, Keyframe Editor…) register in specs.ts and here. */
 export function renderWindow(id: string): ReactNode {
@@ -54,6 +55,8 @@ export function renderWindow(id: string): ReactNode {
       return <AutomationEditorWindow />
     case 'multicam':
       return <MulticamWindow />
+    case 'colour-scopes':
+      return <ColourScopesWindow />
     default:
       return null
   }

@@ -111,7 +111,7 @@ export function FavouriteStrip({ group, angle }: { group: MulticamGroup; angle: 
     } catch {
       // A pointer the browser doesn't know (a test's): nothing to capture.
     }
-    ref.current!.focus()
+    ref.current!.focus({ preventScroll: true })
     if (hit && hit.part !== 'middle') {
       multicamUi.selectFavourite(angle.id, hit.f.id)
       drag.current = { mode: 'edge', lane: hit.lane, id: hit.f.id, fixed: hit.part === 'from' ? hit.f.to : hit.f.from, stroke }
