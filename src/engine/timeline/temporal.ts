@@ -104,6 +104,11 @@ export function stateLayers(plan: readonly VideoLayer[]): VideoLayer[] {
   const consumers = new Set<string>()
   for (let i = plan.length - 1; i >= 0; i--) {
     const layer = plan[i]!
+    // An AI Matte's frame (M17): any mask may read it.
+    if (layer.matteFor) {
+      out.push(layer)
+      continue
+    }
     if (layer.motionFor) {
       // A motion source: needed by its effect's state, or as part of an input that counts.
       if (beneathCounts || consumers.has(layer.motionFor)) out.push(layer)

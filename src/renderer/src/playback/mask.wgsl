@@ -1,6 +1,7 @@
 // Shared masks (M9): how much of an effect shows at a pixel, 0-1. The buffer layout is
 // packMask's (src/engine/masks/masks.ts), and maskAlpha there is the CPU reference this
-// must match. The including shader declares `maskData: array<vec4f>` (read-only storage).
+// must match. The including shader declares `maskData: array<vec4f>` (read-only storage), and
+// `matteAt(uv, channel)`: the frame's AI matte picture (M17) at a frame uv, one matte per channel.
 
 fn maskSdRoundBox(p: vec2f, half: vec2f, r: f32) -> f32 {
   let rr = min(max(r, 0.0), min(half.x, half.y));
@@ -51,7 +52,11 @@ fn maskAlpha(px: vec2f, parts: u32, size: vec2f, aa: f32, luma: f32) -> f32 {
     let mode = u32(p0.y + 0.5);
     let f = max(p1.x, aa);
     var a = 0.0;
-    if (kind == 4u) {
+    if (kind == 5u) {
+      // An AI Matte (M17): its Feather and Expansion are already in the matte picture.
+      let channel = u32(p2.x + 0.5);
+      if (channel < 4u) { a = matteAt(px / size, channel); }
+    } else if (kind == 4u) {
       let soft = max(p2.z, 1e-4);
       a = smoothstep(p2.x - soft, p2.x, luma) * (1.0 - smoothstep(p2.y, p2.y + soft, luma));
     } else if (kind == 3u) {

@@ -4,14 +4,15 @@ import { applyPreset, cloneKeyframe, cloneKeyframeMap, components, evaluate, put
 import { findEffect } from '../keyframes/properties'
 import { cloneModulationMap } from '../modulation/apply'
 import { CommandError } from '../project/commands'
-import { defaultId, type IdFactory, type Project, type Sequence } from '../project/model'
+import { defaultId, type Clip, type IdFactory, type Project, type Sequence } from '../project/model'
 import type { Ticks } from '../time'
 import type { AudioSignal, BandRef, ModLink, ModSource } from '../modulation/types'
 import { clampMaskValue, hasParam, newShape, shapeStatic, shapeValueAt, writeShapeStatic } from '../masks/masks'
-import { MASK_KIND_LABELS, MASK_PARAMS, type Mask, type MaskMode, type MaskParam, type MaskRef, type MaskShape, type MaskShapeKind, type PathPoint } from '../masks/types'
+import { MASK_KIND_LABELS, MASK_PARAMS, type Mask, type MaskMode, type MaskParam, type MaskRef, type MaskShape, type MaskShapeKind, type MatteSettings, type PathPoint } from '../masks/types'
+import { resolveClip } from '../keyframes/properties'
 import { timelineCommand, type TimelineCommand } from './edits'
 import { defaultRange, describeSource, newModulator, sameSource, type LinkSettings } from './modulation-edits'
-import { assertUnlocked, findClip, findTrack, frameTicks } from './timeline'
+import { assertUnlocked, clipEnd, findClip, findTrack, frameTicks } from './timeline'
 
 /**
  * Shared masks (M9), as undoable commands. Masks belong to the sequence, so their
@@ -101,6 +102,7 @@ function copyShape(shape: MaskShape, id: string): MaskShape {
     position: [...shape.position],
     size: [...shape.size],
     points: shape.points.map((p) => ({ ...p })),
+    ...(shape.matte ? { matte: { ...shape.matte } } : {}),
     keyframes: cloneKeyframeMap(shape.keyframes),
     modulation: cloneModulationMap(shape.modulation)
   }
@@ -144,6 +146,67 @@ export function addShape(maskId: string, kind: MaskShapeKind, newId: IdFactory =
   }) as TimelineCommand & { shapeId: string }
   command.shapeId = shapeId
   return command
+}
+
+/**
+ * AI Matte (M17): a shape that follows the person in a clip, outlined on the frame at `at`
+ * (the playhead): a rough ellipse where the clip's centre is there, to drag round them. Into
+ * `maskId`, or (null) a new mask; `use` also makes it the mask of an effect of the clip (or,
+ * with effectId null, of the clip itself).
+ */
+export function addMatte(
+  clipId: string,
+  at: Ticks,
+  maskId: string | null,
+  use: { clipId: string; effectId: string | null } | null = null,
+  newId: IdFactory = defaultId
+): TimelineCommand & { maskId: string; shapeId: string } {
+  const shapeId = newId()
+  const made = maskId === null ? newId() : maskId
+  const command = timelineCommand('Add AI Matte', (draft) => {
+    const sequence = draft.sequence
+    const clip = findClip(sequence as Sequence, clipId)
+    if (clip.kind !== 'video' || clip.adjustment) throw new CommandError('An AI Matte follows a person in a video clip')
+    const time = Math.min(Math.max(onFrame(sequence, at), clip.start), clipEnd(clip) - frameTicks(sequence as Sequence))
+    const shape = newShape(shapeId, 'matte', sequence.settings)
+    const motion = resolveClip(clip, time).motion
+    shape.position = [Math.round(motion.positionX), Math.round(motion.positionY)]
+    shape.matte = { clipId, offset: Math.max(0, time - clip.start), rough: 'ellipse', quality: 'standard' }
+    if (maskId === null) sequence.masks.push({ id: made, name: nextMaskName(sequence as Sequence), shapes: [shape] })
+    else findMask(sequence, maskId).shapes.push(shape)
+    if (use) {
+      const owner = findClip(sequence as Sequence, use.clipId)
+      if (use.effectId === null) owner.mask = { id: made, invert: false }
+      else {
+        const effect = owner.effects.find((e) => e.id === use.effectId)
+        if (!effect) throw new CommandError('That effect is gone')
+        effect.mask = { id: made, invert: false }
+      }
+    }
+  }) as TimelineCommand & { maskId: string; shapeId: string }
+  command.maskId = made
+  command.shapeId = shapeId
+  return command
+}
+
+/** An AI Matte's settings: its rough shape's kind, its quality, or (with `at`) the frame it's outlined on. */
+export function setMatte(maskId: string, shapeId: string, changes: Partial<Pick<MatteSettings, 'rough' | 'quality'>> & { at?: Ticks }): TimelineCommand {
+  const label = changes.at !== undefined ? 'Outline Here' : changes.rough ? 'Change Rough Shape' : 'Change Matte Quality'
+  return timelineCommand(label, (draft) => {
+    const sequence = draft.sequence
+    const shape = findShape(sequence, maskId, shapeId)
+    if (shape.kind !== 'matte' || !shape.matte) throw new CommandError('That shape isn’t an AI Matte')
+    const settings = shape.matte
+    if (changes.rough) settings.rough = changes.rough
+    if (changes.quality) settings.quality = changes.quality
+    if (changes.at !== undefined) {
+      const clip = sequence.clips.find((c) => c.id === settings.clipId)
+      if (!clip) throw new CommandError('The clip it follows is gone')
+      const time = onFrame(sequence, changes.at)
+      if (time < clip.start || time >= clipEnd(clip as Clip)) throw new CommandError('Move the playhead onto its clip first')
+      settings.offset = time - clip.start
+    }
+  })
 }
 
 export function removeShape(maskId: string, shapeId: string): TimelineCommand {

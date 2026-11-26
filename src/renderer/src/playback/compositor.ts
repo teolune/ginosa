@@ -100,7 +100,20 @@ export interface MotionStep {
   layer: CompositeLayer
 }
 
-export type CompositeStep = CompositeLayer | AdjustmentStep | MotionStep
+/**
+ * AI Matte (M17): a ready matte's frame, placed where its clip is. It isn't composited: it goes
+ * into `channel` of the frame's matte picture, which masks of kind 'matte' read, with its shape's
+ * Feather and Expansion (frame pixels). Matte steps come first.
+ */
+export interface MatteStep {
+  kind: 'matte'
+  channel: number
+  feather: number
+  expansion: number
+  layer: CompositeLayer
+}
+
+export type CompositeStep = CompositeLayer | AdjustmentStep | MotionStep | MatteStep
 
 function isAdjustment(step: CompositeStep): step is AdjustmentStep {
   return (step as AdjustmentStep).kind === 'adjustment'
@@ -108,6 +121,10 @@ function isAdjustment(step: CompositeStep): step is AdjustmentStep {
 
 function isMotion(step: CompositeStep): step is MotionStep {
   return (step as MotionStep).kind === 'motion'
+}
+
+function isMatte(step: CompositeStep): step is MatteStep {
+  return (step as MatteStep).kind === 'matte'
 }
 
 /** How a layer's pixels become working (Rec.709 code) values. */
@@ -166,7 +183,8 @@ function pipelinesFor(device: GPUDevice): Pipelines {
               { binding: 9, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
               { binding: 10, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
               { binding: 11, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
-              { binding: 12, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } }
+              { binding: 12, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+              { binding: 13, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } }
             ]
           })
         ]
@@ -246,6 +264,10 @@ export class Compositor {
   /** This render's motion source pictures (M14), by the key of the effect that reads them. */
   private motionLayers = new Map<string, CompositeLayer[]>()
   private readonly noLut: GPUTexture
+  /** The frame's AI matte picture (M17): the composite's size, one matte per channel. */
+  private mattes: GPUTexture | null = null
+  /** This render's matte picture (a blank one when no mask reads a matte). */
+  private matteView: GPUTexture
   width = 0
   height = 0
 
@@ -258,12 +280,15 @@ export class Compositor {
     this.noLut = device.createTexture({ size: [1, 1, 1], dimension: '3d', format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING })
     this.noMask = device.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE })
     this.noPrevious = device.createTexture({ size: [1, 1], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING })
+    this.matteView = this.noPrevious
   }
 
   /** Sets the size of the composite in pixels (sequence size × playback resolution). */
   resize(width: number, height: number): void {
     if (this.targets && width === this.width && height === this.height) return
     this.targets?.forEach((t) => t.destroy())
+    this.mattes?.destroy()
+    this.mattes = null
     this.width = width
     this.height = height
     const make = () =>
@@ -437,13 +462,18 @@ export class Compositor {
   private draw(encoder: GPUCommandEncoder, entryPoint: string, target: GPUTexture, resources: Partial<Record<number, GPUBindingResource>>): void {
     const pipeline = this.pipeline(entryPoint)
     const used: Record<string, number[]> = {
-      fsVideo: [0, 1, 2, 3, 7, 8],
-      fsImage: [1, 2, 3, 4, 7, 8],
+      fsVideo: [0, 1, 2, 3, 7, 8, 9],
+      fsImage: [1, 2, 3, 4, 7, 8, 9],
       fsSourceVideo: [0, 1, 2, 7],
       fsSourceImage: [1, 2, 4, 7],
-      fsAdjust: [2, 3, 4, 8]
+      fsAdjust: [1, 2, 3, 4, 8, 9],
+      fsMatteVideo: [0, 1, 2, 7],
+      fsMatteImage: [1, 2, 4, 7],
+      fsMatteGrow: [2, 4],
+      fsMatteBlur: [1, 2, 4]
     }
-    const entries = used[entryPoint]!.map((binding) => ({ binding, resource: resources[binding]! }))
+    // Masks read this render's matte picture (M17).
+    const entries = used[entryPoint]!.map((binding) => ({ binding, resource: resources[binding] ?? (binding === 9 ? this.matteView.createView() : binding === 1 ? this.sampler : resources[binding]!) }))
     const bindGroup = this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries })
     const pass = encoder.beginRenderPass({ colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] })
     pass.setPipeline(pipeline)
@@ -505,7 +535,8 @@ export class Compositor {
             { binding: 9, resource: keptBefore[0]!.createView() },
             { binding: 10, resource: keptBefore[1]!.createView() },
             { binding: 11, resource: (first ?? this.noPrevious).createView() },
-            { binding: 12, resource: (motion ?? this.noPrevious).createView() }
+            { binding: 12, resource: (motion ?? this.noPrevious).createView() },
+            { binding: 13, resource: this.matteView.createView() }
           ]
         })
         const run = encoder.beginRenderPass({ colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] })
@@ -535,7 +566,8 @@ export class Compositor {
           { binding: 9, resource: keptBefore[0]!.createView() },
           { binding: 10, resource: keptBefore[1]!.createView() },
           { binding: 11, resource: (first ?? this.noPrevious).createView() },
-          { binding: 12, resource: (motion ?? this.noPrevious).createView() }
+          { binding: 12, resource: (motion ?? this.noPrevious).createView() },
+          { binding: 13, resource: this.matteView.createView() }
         ]
       })
       const pass = encoder.beginRenderPass({ colorAttachments: [{ view: output.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] })
@@ -574,6 +606,72 @@ export class Compositor {
     return read
   }
 
+  /** A pipeline writing only one channel (0–3) of its target: a matte into the frame's matte picture. */
+  private channelPipeline(channel: number): GPURenderPipeline {
+    const key = `fsMatteCopy:${channel}`
+    let pipeline = this.pipelines.get(key)
+    if (!pipeline) {
+      pipeline = this.device.createRenderPipeline({
+        label: key,
+        layout: 'auto',
+        vertex: { module: this.module, entryPoint: 'vs' },
+        fragment: { module: this.module, entryPoint: 'fsMatteCopy', targets: [{ format: 'rgba16float', writeMask: [GPUColorWrite.RED, GPUColorWrite.GREEN, GPUColorWrite.BLUE, GPUColorWrite.ALPHA][channel]! }] },
+        primitive: { topology: 'triangle-list' }
+      })
+      this.pipelines.set(key, pipeline)
+    }
+    return pipeline
+  }
+
+  /**
+   * The frame's AI matte picture (M17): each matte's frame drawn where its clip is, grown or
+   * shrunk (Expansion) and softened (Feather), into its channel. Blank when there are none.
+   */
+  private mattePicture(encoder: GPUCommandEncoder, steps: MatteStep[], scale: number): GPUTexture {
+    if (steps.length === 0) return this.noPrevious
+    if (!this.mattes) {
+      this.mattes = this.device.createTexture({ size: [this.width, this.height], format: 'rgba16float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC })
+    }
+    const mattes = this.mattes
+    encoder.beginRenderPass({ colorAttachments: [{ view: mattes.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] }).end()
+    const lutView = (colour: LayerColour) => (colour.conversion.kind === 'lut' ? colour.conversion.lut.texture : this.noLut).createView({ dimension: '3d' })
+    // One direction of Expansion or Feather (`reach` in composite pixels).
+    const pass = (entry: 'fsMatteGrow' | 'fsMatteBlur', from: GPUTexture, reach: number, down: boolean, grow: boolean): GPUTexture => {
+      const to = this.take(this.width, this.height)
+      const uniform = new Float32Array(LAYER_BYTES / 4)
+      uniform.set([reach, down ? 1 : 0, grow ? 1 : -1, 0], 8)
+      this.draw(encoder, entry, to, { 1: this.sampler, 2: { buffer: this.uniform(uniform) }, 4: from.createView() })
+      this.release(from)
+      return to
+    }
+    for (const step of steps) {
+      if (step.channel < 0 || step.channel > 3) continue
+      let picture = this.take(this.width, this.height)
+      const resources: Partial<Record<number, GPUBindingResource>> = { 1: this.sampler, 2: { buffer: this.uniform(this.layerUniform({ ...step.layer, mask: null }, scale)) }, 7: lutView(step.layer.colour) }
+      if (step.layer.source.kind === 'video') resources[0] = this.device.importExternalTexture({ source: step.layer.source.frame })
+      else resources[4] = step.layer.source.texture.createView()
+      this.draw(encoder, step.layer.source.kind === 'video' ? 'fsMatteVideo' : 'fsMatteImage', picture, resources)
+      const grow = Math.round(Math.abs(step.expansion) * scale)
+      if (grow >= 1) {
+        picture = pass('fsMatteGrow', picture, grow, false, step.expansion > 0)
+        picture = pass('fsMatteGrow', picture, grow, true, step.expansion > 0)
+      }
+      const feather = step.feather * scale
+      if (feather > 0.5) {
+        picture = pass('fsMatteBlur', picture, feather, false, true)
+        picture = pass('fsMatteBlur', picture, feather, true, true)
+      }
+      const pipeline = this.channelPipeline(step.channel)
+      const into = encoder.beginRenderPass({ colorAttachments: [{ view: mattes.createView(), loadOp: 'load', storeOp: 'store' }] })
+      into.setPipeline(pipeline)
+      into.setBindGroup(0, this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 4, resource: picture.createView() }] }))
+      into.draw(3)
+      into.end()
+      this.release(picture)
+    }
+    return mattes
+  }
+
   /**
    * Composites `steps` (bottom first) over black. `scale` is output pixels per sequence
    * pixel. Must run in the task that produced the VideoFrames (external textures expire).
@@ -590,7 +688,10 @@ export class Compositor {
     encoder.beginRenderPass({ colorAttachments: [{ view: read.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] }).end()
     const lutView = (colour: LayerColour) => (colour.conversion.kind === 'lut' ? colour.conversion.lut.texture : this.noLut).createView({ dimension: '3d' })
     const limit = this.device.limits.maxTextureDimension2D
+    // AI mattes (M17) first: every mask this frame may read them.
+    this.matteView = this.mattePicture(encoder, steps.filter(isMatte), scale)
     for (const step of steps) {
+      if (isMatte(step)) continue
       if (isMotion(step)) {
         this.motionLayers.set(step.key, [...(this.motionLayers.get(step.key) ?? []), step.layer])
         continue

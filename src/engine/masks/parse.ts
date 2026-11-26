@@ -1,6 +1,6 @@
 import { normaliseTrack, type KeyframeMap } from '../keyframes/keyframes'
 import { clampMaskValue, hasParam, shapeStatic } from './masks'
-import { MASK_PARAMS, type Mask, type MaskMode, type MaskParam, type MaskRef, type MaskShape, type MaskShapeKind, type PathPoint } from './types'
+import { MASK_PARAMS, type Mask, type MaskMode, type MaskParam, type MaskRef, type MaskShape, type MaskShapeKind, type MatteQuality, type MatteRough, type MatteSettings, type PathPoint } from './types'
 
 /**
  * Reading masks from a project file. Anything malformed is a clear error; values out of
@@ -30,7 +30,18 @@ function pair(o: Json, key: string, where: string): [number, number] {
   return [v[0], v[1]]
 }
 
-const KINDS: MaskShapeKind[] = ['rectangle', 'ellipse', 'path', 'edge', 'luminance']
+const KINDS: MaskShapeKind[] = ['rectangle', 'ellipse', 'path', 'edge', 'luminance', 'matte']
+const ROUGH: MatteRough[] = ['rectangle', 'ellipse', 'path']
+const QUALITIES: MatteQuality[] = ['fast', 'standard', 'best']
+
+/** An AI Matte's settings (M17). */
+function parseMatte(v: unknown, where: string): MatteSettings {
+  if (!isObject(v)) throw new MaskFormatError(`${where} should be an AI Matte's settings`)
+  const rough = v['rough']
+  const quality = v['quality']
+  if (!ROUGH.includes(rough as MatteRough)) throw new MaskFormatError(`${where}.rough should be rectangle, ellipse or path`)
+  return { clipId: str(v, 'clipId', where), offset: Math.max(0, num(v, 'offset', where)), rough: rough as MatteRough, quality: QUALITIES.includes(quality as MatteQuality) ? (quality as MatteQuality) : 'standard' }
+}
 const MODES: MaskMode[] = ['add', 'subtract', 'intersect']
 
 function parsePoint(v: unknown, where: string): PathPoint {
@@ -66,6 +77,7 @@ function parseShape(raw: unknown, where: string, parseKeyframes: (v: unknown, wh
     keyframes: {},
     modulation: {}
   }
+  if (shape.kind === 'matte') shape.matte = parseMatte(raw['matte'], `${where}.matte`)
   for (const param of Object.keys(MASK_PARAMS) as MaskParam[]) {
     const clean = clampMaskValue(param, shapeStatic(shape, param))
     if (clean !== null) (shape as unknown as Record<string, unknown>)[param] = clean

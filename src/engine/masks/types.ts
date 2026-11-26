@@ -9,7 +9,25 @@ import type { ModulationMap } from '../modulation/types'
  * they were drawn on screen, whichever clip uses them.
  */
 
-export type MaskShapeKind = 'rectangle' | 'ellipse' | 'path' | 'edge' | 'luminance'
+export type MaskShapeKind = 'rectangle' | 'ellipse' | 'path' | 'edge' | 'luminance' | 'matte'
+
+/** The rough shape an AI Matte starts from (M17): its geometry is the shape's own (position, size… or points). */
+export type MatteRough = 'rectangle' | 'ellipse' | 'path'
+
+/** How finely an AI Matte is worked out: its frames' shortest side (MATTE_SIZES). */
+export type MatteQuality = 'fast' | 'standard' | 'best'
+
+/**
+ * An AI Matte (M17, decision 136): MatAnyone 2 follows the person inside the rough shape through
+ * one clip, from its frame `offset` ticks after the clip's start (so it moves with the clip), with
+ * SAM 2.1's outline of them there as its start. Until the matte is ready, the rough shape stands in.
+ */
+export interface MatteSettings {
+  clipId: string
+  offset: number
+  rough: MatteRough
+  quality: MatteQuality
+}
 export type MaskMode = 'add' | 'subtract' | 'intersect'
 
 /** A pen-path point, relative to the shape's position; `in`/`out` are its bezier handles (offsets from the point). */
@@ -54,6 +72,8 @@ export interface MaskShape {
   keyframes: KeyframeMap
   /** Modulation links by setting. */
   modulation: ModulationMap
+  /** AI Matte (kind 'matte'): whose person it follows, from when, how finely. */
+  matte?: MatteSettings
 }
 
 /**
@@ -80,7 +100,8 @@ export const MASK_KIND_LABELS: Record<MaskShapeKind, string> = {
   ellipse: 'Ellipse',
   path: 'Pen Path',
   edge: 'Edge',
-  luminance: 'Luminance Range'
+  luminance: 'Luminance Range',
+  matte: 'AI Matte'
 }
 
 /** Settings that can be keyframed and modulated, by shape kind, with their ranges. */
@@ -125,5 +146,8 @@ export function maskParams(kind: MaskShapeKind): MaskParam[] {
       return ['width', ...common]
     case 'luminance':
       return ['low', 'high', 'softness', 'opacity']
+    case 'matte':
+      // Its rough shape's (whichever kind it is), then how the matte is used.
+      return ['position', 'size', 'rotation', 'roundness', 'scale', ...common]
   }
 }

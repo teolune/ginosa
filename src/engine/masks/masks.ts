@@ -3,7 +3,7 @@ import { components, evaluate } from '../keyframes/keyframes'
 import { applyLinks } from '../modulation/apply'
 import type { ModulationContext } from '../modulation/types'
 import type { Ticks } from '../time'
-import { MASK_PARAMS, maskParams, type Mask, type MaskMode, type MaskParam, type MaskShape, type MaskShapeKind, type PathPoint } from './types'
+import { MASK_PARAMS, maskParams, type Mask, type MaskMode, type MaskParam, type MaskShape, type MaskShapeKind, type MatteSettings, type PathPoint } from './types'
 
 /**
  * Mask maths shared by everything that draws or edits masks: values (stored, keyframed,
@@ -25,15 +25,16 @@ export function newShape(id: string, kind: MaskShapeKind, frame: FrameSize): Mas
     kind,
     mode: 'add',
     invert: false,
-    feather: kind === 'edge' ? 40 : 10,
+    // An AI Matte (M17) is soft where the person's edge is; it needs no more.
+    feather: kind === 'edge' ? 40 : kind === 'matte' ? 0 : 10,
     expansion: 0,
     opacity: 100,
     position: [w / 2, h / 2],
-    size: kind === 'ellipse' ? [Math.round(h / 2), Math.round(h / 2)] : [Math.round(w / 2), Math.round(h / 2)],
+    size: kind === 'ellipse' ? [Math.round(h / 2), Math.round(h / 2)] : kind === 'matte' ? [Math.round(h * 0.4), Math.round(h * 0.8)] : [Math.round(w / 2), Math.round(h / 2)],
     rotation: 0,
     scale: 100,
     roundness: 0,
-    points: kind === 'path' ? defaultPath(Math.min(w, h) / 4) : [],
+    points: kind === 'path' || kind === 'matte' ? defaultPath(Math.min(w, h) / 4) : [],
     width: Math.round(Math.min(w, h) / 10),
     low: 60,
     high: 100,
@@ -108,6 +109,16 @@ export interface ResolvedShape {
   softness: number
   /** Pen paths: closed polygon x0, y0, x1, y1… in frame pixels. */
   polygon: Float32Array | null
+  /**
+   * An AI Matte (M17): its shape and settings. It resolves as its rough shape (kind rectangle,
+   * ellipse or path); the render plan makes it kind 'matte', on `channel` of the frame's mattes,
+   * once its matte is ready.
+   */
+  matte?: { shapeId: string; settings: MatteSettings }
+  /** Kind 'matte': which channel of the frame's matte picture holds it (0–3; 4 or more: none, the matte is empty here). */
+  channel?: number
+  /** Kind 'matte': which matte frame it shows (render cache keys tell ready mattes apart by it). */
+  matteFrame?: string
 }
 
 export function resolveShape(shape: MaskShape, time: Ticks, modulation: ModulationContext | null = null): ResolvedShape {
@@ -115,8 +126,11 @@ export function resolveShape(shape: MaskShape, time: Ticks, modulation: Modulati
   const pt = (p: MaskParam) => shapeValueAt(shape, p, time, modulation) as [number, number]
   const position = pt('position')
   const rotation = num('rotation')
+  // An AI Matte is its rough shape (as drawn: none of its geometry animates) until the render plan has its matte.
+  const kind = shape.kind === 'matte' ? (shape.matte?.rough ?? 'ellipse') : shape.kind
   return {
-    kind: shape.kind,
+    kind,
+    ...(shape.kind === 'matte' && shape.matte ? { matte: { shapeId: shape.id, settings: shape.matte } } : {}),
     mode: shape.mode,
     invert: shape.invert,
     opacity: num('opacity') / 100,
@@ -130,7 +144,7 @@ export function resolveShape(shape: MaskShape, time: Ticks, modulation: Modulati
     low: num('low') / 100,
     high: num('high') / 100,
     softness: num('softness') / 100,
-    polygon: shape.kind === 'path' ? placePath(flattenPath(shape.points), position, num('scale'), rotation) : null
+    polygon: kind === 'path' ? placePath(flattenPath(shape.points), position, num('scale'), rotation) : null
   }
 }
 
@@ -225,7 +239,7 @@ export function unplacePoint(x: number, y: number, position: [number, number], s
 
 // ---- GPU buffer -----------------------------------------------------------------------------
 
-const KINDS: Record<MaskShapeKind, number> = { rectangle: 0, ellipse: 1, path: 2, edge: 3, luminance: 4 }
+const KINDS: Record<MaskShapeKind, number> = { rectangle: 0, ellipse: 1, path: 2, edge: 3, luminance: 4, matte: 5 }
 const MODES: Record<MaskMode, number> = { add: 0, subtract: 1, intersect: 2 }
 
 /** vec4s per shape in the buffer. */
@@ -256,6 +270,7 @@ export function packMask(shapes: readonly ResolvedShape[]): { data: Float32Array
     if (s.kind === 'rectangle' || s.kind === 'ellipse') data.set([s.size[0] / 2, s.size[1] / 2, s.roundness, 0], o + 8)
     else if (s.kind === 'edge') data.set([s.width, 0, 0, 0], o + 8)
     else if (s.kind === 'luminance') data.set([s.low, s.high, s.softness, 0], o + 8)
+    else if (s.kind === 'matte') data.set([s.channel ?? 0, 0, 0, 0], o + 8)
     else if (s.kind === 'path') {
       const p = s.polygon
       const n = p && p.length >= 6 ? Math.min(p.length / 2, end - edge) : 0
@@ -329,15 +344,20 @@ function sdPolygon(px: number, py: number, p: Float32Array): number {
 /**
  * How much of an effect shows at frame pixel (x, y): 0–1. `luma` is the effect's input
  * there (0–1, display values); `aa` is how many frame pixels one processed pixel covers
- * (the softest an edge gets, so hard edges stay smooth). No shapes: everywhere.
+ * (the softest an edge gets, so hard edges stay smooth); `matte` reads the frame's AI mattes
+ * (M17) by channel. No shapes: everywhere.
  */
-export function maskAlpha(shapes: readonly ResolvedShape[], x: number, y: number, luma: number, frame: FrameSize, aa = 1): number {
+export function maskAlpha(shapes: readonly ResolvedShape[], x: number, y: number, luma: number, frame: FrameSize, aa = 1, matte: (channel: number, x: number, y: number) => number = () => 0): number {
   if (shapes.length === 0) return 1
   let acc = shapes[0]!.mode === 'add' ? 0 : 1
   for (const s of shapes) {
     const f = Math.max(s.feather, aa)
     let a: number
-    if (s.kind === 'luminance') {
+    if (s.kind === 'matte') {
+      // An AI Matte (M17): the frame's matte picture there (its Feather and Expansion are already in it).
+      const channel = s.channel ?? 0
+      a = channel < 4 ? Math.min(1, Math.max(0, matte(channel, x, y))) : 0
+    } else if (s.kind === 'luminance') {
       const soft = Math.max(s.softness, 1e-4)
       a = smoothstep(s.low - soft, s.low, luma) * (1 - smoothstep(s.high, s.high + soft, luma))
     } else if (s.kind === 'edge') {

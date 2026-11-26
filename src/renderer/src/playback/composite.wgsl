@@ -38,6 +38,12 @@ fn layerMask(pixel: vec2f, luma: f32) -> f32 {
 @group(0) @binding(7) var lut: texture_3d<f32>;
 // Layers' and adjustment layers' shared masks (mask.wgsl); the Layer carries their placement.
 @group(0) @binding(8) var<storage, read> maskData: array<vec4f>;
+// The frame's AI matte picture (M17): one matte per channel, on the frame.
+@group(0) @binding(9) var matteTex: texture_2d<f32>;
+
+fn matteAt(uv: vec2f, channel: u32) -> f32 {
+  return textureSampleLevel(matteTex, srcSampler, uv, 0.0)[channel];
+}
 
 // ---- Colour: working values are the file's own Rec.709 code values ----
 
@@ -230,6 +236,74 @@ fn fsAdjust(in: VsOut) -> @location(0) vec4f {
   let mode = u32(layer.params.w + 0.5);
   let blended = blendRgb(below.rgb, fx.rgb * fx.a, mode);
   return vec4f(mix(below.rgb, blended, clamp(layer.params.y, 0.0, 1.0) * layerMask(in.position.xy, maskLuma(below.rgb))), 1.0);
+}
+
+// ---- AI mattes (M17) ----------------------------------------------------------------------
+// A matte's frame is drawn where its clip is (the clip's Motion), into a picture the size of the
+// composite; Expansion grows or shrinks it, Feather softens it, and it goes into one channel of
+// the frame's matte picture. The matte is stored as brightness (H.264, grey).
+
+fn mattePicture(sampled: vec3f, s: vec2f) -> vec4f {
+  let size = layer.inverse1.zw;
+  let edge = min(min(s.x, s.y), min(size.x - s.x, size.y - s.y));
+  let perPixel = max(max(fwidth(s.x), fwidth(s.y)), 1e-4);
+  let coverage = clamp(edge / perPixel + 0.5, 0.0, 1.0);
+  // Brightness, with the encoder's tiny noise around black and white taken out.
+  let v = clamp((dot(inputColour(sampled), vec3f(0.2126, 0.7152, 0.0722)) - 0.004) / 0.992, 0.0, 1.0);
+  return vec4f(vec3f(v * coverage), 1.0);
+}
+
+@fragment
+fn fsMatteVideo(in: VsOut) -> @location(0) vec4f {
+  let s = sourcePixel(in.position.xy);
+  let uv = codedUv(clamp(s / layer.inverse1.zw, vec2f(0.0), vec2f(1.0)), layer.params.z);
+  return mattePicture(textureSampleBaseClampToEdge(srcVideo, srcSampler, uv).rgb, s);
+}
+
+@fragment
+fn fsMatteImage(in: VsOut) -> @location(0) vec4f {
+  let s = sourcePixel(in.position.xy);
+  let uv = clamp(s / layer.inverse1.zw, vec2f(0.0), vec2f(1.0));
+  return mattePicture(textureSampleLevel(srcImage, srcSampler, uv, 0.0).rgb, s);
+}
+
+// Expansion, one direction at a time: the most (growing) or least (shrinking) within
+// layer.params.x pixels; layer.params.y: 0 across, 1 down; layer.params.z: 1 grow, -1 shrink.
+@fragment
+fn fsMatteGrow(in: VsOut) -> @location(0) vec4f {
+  let reach = min(i32(layer.params.x + 0.5), 512);
+  let step = select(vec2i(1, 0), vec2i(0, 1), layer.params.y > 0.5);
+  let last = vec2i(textureDimensions(srcImage)) - 1;
+  let p = vec2i(in.position.xy);
+  var v = textureLoad(srcImage, p, 0).r;
+  for (var k = 1; k <= reach; k++) {
+    let a = textureLoad(srcImage, clamp(p + step * k, vec2i(0), last), 0).r;
+    let b = textureLoad(srcImage, clamp(p - step * k, vec2i(0), last), 0).r;
+    if (layer.params.z > 0.0) { v = max(v, max(a, b)); } else { v = min(v, min(a, b)); }
+  }
+  return vec4f(vec3f(v), 1.0);
+}
+
+// Feather, one direction at a time: the average across layer.params.x pixels (a hard edge
+// becomes a ramp that wide, like the other shapes' Feather); layer.params.y: 0 across, 1 down.
+@fragment
+fn fsMatteBlur(in: VsOut) -> @location(0) vec4f {
+  let width = layer.params.x;
+  let dir = select(vec2f(1.0, 0.0), vec2f(0.0, 1.0), layer.params.y > 0.5);
+  let size = vec2f(textureDimensions(srcImage));
+  let n = clamp(i32(ceil(width)), 1, 96);
+  var sum = 0.0;
+  for (var k = 0; k <= n; k++) {
+    let offset = (f32(k) / f32(n) - 0.5) * width;
+    sum += textureSampleLevel(srcImage, srcSampler, (in.position.xy + dir * offset) / size, 0.0).r;
+  }
+  return vec4f(vec3f(sum / f32(n + 1)), 1.0);
+}
+
+// Into one channel of the matte picture (the pipeline writes only that channel).
+@fragment
+fn fsMatteCopy(in: VsOut) -> @location(0) vec4f {
+  return vec4f(textureLoad(srcImage, vec2i(in.position.xy), 0).r);
 }
 
 // Final copy of the composite to the screen (or an export target).

@@ -128,6 +128,8 @@ export class FrameKeyJob {
         sources += part
         continue
       }
+      // An AI Matte's frame (M17) is in the prefix; the masks that read it name it (matteFrame).
+      if (layer.matteFor) continue
       if (layer.clip.effects.some((e) => e.enabled)) effects = 1
       const t = layer.temporal
       if (t) {

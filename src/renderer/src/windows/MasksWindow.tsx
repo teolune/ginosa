@@ -51,7 +51,8 @@ const KIND_HELP: Record<MaskShapeKind, string> = {
   ellipse: 'Drag it on the Program monitor; its handles resize it and the knob above turns it.',
   path: 'Drag its points on the Program monitor. Click an edge to add a point, ⌥-click a point to remove it, double-click a point to make it smooth or a corner; drag a handle to bend (⌥ bends one side only).',
   edge: 'From the frame’s edges inwards: Width is how far it reaches (drag the dashed line on the monitor).',
-  luminance: 'Where the image underneath is between Low and High brightness (each effect checks its own input).'
+  luminance: 'Where the image underneath is between Low and High brightness (each effect checks its own input).',
+  matte: 'Draw a rough shape around the person, then Make Matte: the person is followed through the whole clip.'
 }
 
 /** One mask setting: stopwatch, value at the playhead, ◀ ◆ ▶, right-click for keyframes and modulation. */

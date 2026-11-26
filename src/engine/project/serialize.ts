@@ -185,6 +185,8 @@ function migrate(raw: Json): Json {
     const sequence = isObject(data['sequence']) ? data['sequence'] : {}
     data = { ...data, schemaVersion: 15, sequence: { ...sequence, multicam: [] } }
   }
+  // 16 (M17): AI Matte mask shapes (nothing to change in older files).
+  if (version < 16) data = { ...data, schemaVersion: 16 }
   return data
 }
 

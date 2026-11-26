@@ -23,6 +23,7 @@ import { keyframeController } from '../keyframes/keyframe-controller'
 import { addEffect, setEffectValues } from '@engine/timeline/effect-edits'
 import { runEffectGpuTest } from '../playback/effect-gpu-test'
 import { runMaskGpuTest } from '../playback/mask-gpu-test'
+import { runMatteGpuTest } from '../playback/matte-gpu-test'
 import { runColourLightGpuTest } from '../playback/colour-light-gpu-test'
 import { runGradientMapGpuTest } from '../playback/gradient-map-gpu-test'
 import { runLookLutGpuTest } from '../playback/look-lut-gpu-test'
@@ -693,6 +694,11 @@ async function runSnapshotScenario(scenario: string): Promise<void> {
     }
     case 'masksgpu': {
       await window.ginosa.snapshot.report(await runMaskGpuTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
+      break
+    }
+    case 'mattegpu': {
+      // M17: AI mattes into the frame's matte picture and read by masks, on the GPU against the CPU.
+      await window.ginosa.snapshot.report(await runMatteGpuTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
       break
     }
     case 'sourceplay': {

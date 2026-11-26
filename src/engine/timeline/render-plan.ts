@@ -15,6 +15,7 @@ import { holdAt, holdFromCut, posterizeGrid, posterizeSettings } from './posteri
 import { clipEnd, clipsOnTrack, frameTicks, mediaLength, sourceTimeAt, tracksOf } from './timeline'
 import { bakeSourceClip, isBaked, withBakes, type BakedEffect } from '../datamosh/bakes'
 import { defaultMotion } from './motion'
+import { matteClip, matteCovers, matteKey, matteSourceClip, matteStore } from '../matting/mattes'
 
 export { sourceTimeAt }
 
@@ -57,7 +58,23 @@ export interface VideoLayer {
   motionFor?: string
   /** This layer's effects that take motion from another track: effect id → their source layers' key. */
   motion?: Readonly<Record<string, string>>
+  /**
+   * AI Matte (M17): this layer isn't drawn; it's a ready matte's frame, placed where its clip
+   * is, going into `channel` of the frame's matte picture with its shape's Feather and Expansion
+   * (frame pixels). Matte layers come first (every mask can read them).
+   */
+  matteFor?: MatteUse
 }
+
+/** Where a matte's frame goes in the frame's matte picture, and how it's softened or grown. */
+export interface MatteUse {
+  channel: number
+  feather: number
+  expansion: number
+}
+
+/** The most mattes one frame's masks can read at once (the channels of its matte picture); others show their rough shapes. */
+export const MAX_FRAME_MATTES = 4
 
 /** The clock at a sequence time: its frame number, and its place on the beat grid (120 BPM from 0 without one). */
 export function clockAt(sequence: Sequence, time: Ticks): EffectClock {
@@ -87,6 +104,8 @@ export interface LayerTemporal {
 export interface FrameMasks {
   frame: FrameSize
   byId: ReadonlyMap<string, ResolvedShape[]>
+  /** The moment (sequence time) they're worked out for. */
+  time?: Ticks
 }
 
 /** A transition's length, kept within the clips it joins. */
@@ -170,7 +189,56 @@ export function visibleFrom(sequence: Sequence, clip: Clip): Ticks {
  * only those count. With `modulation`, modulated values are worked out too.
  */
 export function videoLayersAt(sequence: Sequence, media: MediaItem[], time: Ticks, modulation: ModulationContext | null = null): VideoLayer[] {
-  return layersAt(sequence, media, time, modulation, tracksOf(sequence, 'video').length)
+  return withMattes(sequence, media, layersAt(sequence, media, time, modulation, tracksOf(sequence, 'video').length), modulation)
+}
+
+const round2 = (v: number) => Math.round(v * 100) / 100
+
+/**
+ * AI Mattes (M17): each one the layers' masks use whose matte is ready becomes kind 'matte', on
+ * a channel of the frame's matte picture, and its frame goes in first as a matte layer (one per
+ * matte, moment, Feather and Expansion, up to MAX_FRAME_MATTES). Outside its clip a ready matte
+ * is empty (the person isn't there); one that isn't ready yet keeps its rough shape.
+ */
+function withMattes(sequence: Sequence, media: MediaItem[], layers: VideoLayer[], modulation: ModulationContext | null): VideoLayer[] {
+  if (!sequence.masks.some((m) => m.shapes.some((s) => s.kind === 'matte'))) return layers
+  const frame = frameTicks(sequence)
+  const channels = new Map<string, number>()
+  const mattes: VideoLayer[] = []
+  const seen = new Set<FrameMasks>()
+  for (const layer of layers) {
+    const masks = layer.masks
+    if (seen.has(masks)) continue
+    seen.add(masks)
+    const time = masks.time ?? 0
+    for (const [id, shapes] of masks.byId) {
+      if (!shapes.some((s) => s.matte)) continue
+      const stored = sequence.masks.find((m) => m.id === id)
+      const out = shapes.map((s): ResolvedShape => {
+        const shape = s.matte && stored?.shapes.find((x) => x.id === s.matte!.shapeId)
+        if (!shape) return s
+        const key = matteKey(sequence, media, shape)
+        const ready = key ? matteStore.get(key) : null
+        const clip = matteClip(sequence, shape)
+        if (!ready || !clip) return s
+        if (!matteCovers(clip, time)) return { ...s, kind: 'matte', channel: MAX_FRAME_MATTES, polygon: null, matteFrame: `${ready.key}:none` }
+        const index = Math.round((time - clip.start) / frame)
+        const use = `${ready.key}:${index}:${round2(s.feather)}:${round2(s.expansion)}`
+        let channel = channels.get(use)
+        if (channel === undefined) {
+          // More than the matte picture holds: this one shows its rough shape.
+          if (channels.size >= MAX_FRAME_MATTES) return s
+          channel = channels.size
+          channels.set(use, channel)
+          const shot = { ...matteSourceClip(clip, ready, frame), motion: resolveClip(clip, time, modulation).motion }
+          mattes.push({ clip: shot, item: ready.item, sourceTime: sourceTimeAt(shot, time, frame, mediaLength(ready.item)), weight: 1, masks, temporal: null, clock: layer.clock, matteFor: { channel, feather: s.feather, expansion: s.expansion } })
+        }
+        return { ...s, kind: 'matte', channel, polygon: null, matteFrame: use }
+      })
+      ;(masks.byId as Map<string, ResolvedShape[]>).set(id, out)
+    }
+  }
+  return mattes.length ? [...mattes, ...layers] : layers
 }
 
 /** The first switched-on effect that holds time (Posterize Time) in a clip's stack, or -1. */
@@ -194,7 +262,7 @@ function layersAt(sequence: Sequence, media: MediaItem[], time: Ticks, modulatio
   const soloed = tracks.some((t) => t.solo)
   const frame = frameTicks(sequence)
   let layers: VideoLayer[] = []
-  const masks: { frame: FrameSize; byId: Map<string, ResolvedShape[]> } = { frame: { width: sequence.settings.width, height: sequence.settings.height }, byId: new Map() }
+  const masks: { frame: FrameSize; byId: Map<string, ResolvedShape[]>; time: Ticks } = { frame: { width: sequence.settings.width, height: sequence.settings.height }, byId: new Map(), time }
   const clock = clockAt(sequence, time)
   for (const [index, track] of tracks.slice(0, trackLimit).entries()) {
     if (!track.visible || (soloed && !track.solo)) continue

@@ -184,6 +184,12 @@ ${params}
 @group(0) @binding(11) var firstPassTex: texture_2d<f32>;
 // Motion transfer (M14): another track's picture, as shot, in this effect's pixels (a track parameter).
 @group(0) @binding(12) var motionTex: texture_2d<f32>;
+// The frame's AI matte picture (M17): one matte per channel, on the frame (masks read it).
+@group(0) @binding(13) var matteTex: texture_2d<f32>;
+
+fn matteAt(uv: vec2f, channel: u32) -> f32 {
+  return textureSampleLevel(matteTex, linearSampler, uv, 0.0)[channel];
+}
 ${curves}
 
 const EFFECT_SPACE: u32 = ${SPACES[manifest.colourSpace]}u;

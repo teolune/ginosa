@@ -85,6 +85,11 @@ export class LayerBuilder {
       const picture: CompositeLayer = { source, inverse, width: size.width, height: size.height, rotation: (rotation + 4) % 4, opacity: layer.weight, blend: 'normal', colour: this.colour(layer.item, source) }
       return { kind: 'motion', key: layer.motionFor, layer: picture }
     }
+    if (layer.matteFor) {
+      // An AI Matte's frame (M17): it goes into the frame's matte picture, where its clip is.
+      const picture: CompositeLayer = { source, inverse, width: size.width, height: size.height, rotation: (rotation + 4) % 4, opacity: 1, blend: 'normal', colour: this.colour(layer.item, source) }
+      return { kind: 'matte', ...layer.matteFor, layer: picture }
+    }
     return {
       source,
       inverse,
