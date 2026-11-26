@@ -656,6 +656,31 @@ async function runSnapshotScenario(scenario: string): Promise<void> {
       await wait(1200)
       break
     }
+    case 'mattingsetup': {
+      // M17: npm run matting-setup's script, run by the app (as its Set Up would), its lines reported.
+      const lines: string[] = []
+      const off = window.ginosa.matting.onLine((line) => lines.push(line))
+      const exitCode = await window.ginosa.matting.setUp().catch(() => -1)
+      off()
+      await window.ginosa.snapshot.report({ verdict: exitCode === 0 ? 'pass' : 'fail', exitCode, status: await window.ginosa.matting.status(), log: lines.filter((l) => !/^[#\s]*\d+(\.\d+)?%$/.test(l)).slice(-60) })
+      break
+    }
+    case 'mattingbench': {
+      // M17's speed test: MatAnyone 2 on this Mac's GPU (npm run matting-setup first), on 1080p test footage.
+      const lines: string[] = []
+      const off = window.ginosa.matting.onLine((line) => lines.push(line))
+      const report = await (async () => {
+        const status = await window.ginosa.matting.status()
+        if (!status.ready) return { verdict: 'fail', reasons: [status.detail ?? 'not set up'] }
+        const video = (await window.ginosa.snapshot.testMedia()).find((f) => /testsrc_1080p24_h264\.mp4$/.test(f))
+        if (!video) return { verdict: 'fail', reasons: ['testsrc_1080p24_h264.mp4 is missing (npm run test-media)'] }
+        const bench = await window.ginosa.matting.bench(video, 20, [360, 540, 720, 1080])
+        return { verdict: 'pass', bench, log: lines.filter((l) => !/^\d+%|it\/s/.test(l)).slice(-30) }
+      })().catch((error: Error) => ({ verdict: 'fail', error: error.message, log: lines.slice(-40) }))
+      off()
+      await window.ginosa.snapshot.report(report)
+      break
+    }
     case 'gradinggpu': {
       // M16: Colour Wheels, Hue Curves and HSL Secondary on the GPU against their CPU maths.
       await window.ginosa.snapshot.report(await runGradingGpuTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))

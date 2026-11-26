@@ -87,5 +87,15 @@ ginosa is a personal project that won't be distributed, so licences don't limit 
 | [STAR Drums](https://doi.org/10.5281/zenodo.15690078) preview (in `media/bench`, not in the repo) | The detection bench's real songs with exact drum hits (W4.1) | Code and annotations BSD-3-Clause; audio under various Creative Commons licences, listed in its `LICENSE` folder |
 | [BabySlakh](https://zenodo.org/records/4603870) (in `media/bench`, not in the repo; 883 MB download) | The detection bench's songs with exact bass notes (W4.4): 20 songs rendered from MIDI with sampled instruments, with their stems and MIDI (Manilow et al., WASPAA 2019) | CC BY 4.0 |
 
+## AI matting (M17, decision 136; installed by `npm run matting-setup` into `.matting/`, not bundled)
+
+| Component | Use | Licence |
+| --- | --- | --- |
+| [MatAnyone 2](https://github.com/pq-yang/MatAnyone2) (its code at commit 0079197, downloaded as source into `.matting/src`) and its model `matanyone2.pth` (141 MB, from its v1.0.0 release; SHA-256 checked) | Follows a person through a clip with a soft matte (hair included), from a first-frame mask (Yang, Zhou, Hao and Tao, CVPR 2026; NTU S-Lab and SenseTime) | **S-Lab License 1.0: non-commercial use only** (code and weights). Fine for this personal app; commercial use needs the authors' permission |
+| [SAM 2.1](https://github.com/facebookresearch/sam2) (its code at commit 2b90b9f, as source into `.matting/sam2`) and its small model `sam2.1_hiera_small.pt` (184 MB, from Meta; size and SHA-256 checked) | Turns a rough shape into a clean outline of the person on one frame: MatAnyone 2's first-frame mask | Apache-2.0 (Meta) |
+| [PyTorch](https://pytorch.org) 2.15.0 and torchvision (in `.matting/venv`, running on the Mac's GPU through Metal) | Runs both models | BSD-3-Clause |
+| hydra-core, omegaconf, iopath, opencv-python-headless, Pillow, numpy, tqdm, imageio, typer, requests, huggingface_hub, safetensors | What MatAnyone 2's and SAM 2.1's code import | MIT; BSD-3-Clause; MIT; Apache-2.0 (OpenCV); HPND (Pillow); BSD-3-Clause; MIT and MPL-2.0; BSD-2-Clause; MIT; Apache-2.0; Apache-2.0; Apache-2.0 |
+| Python 3.12 (stem separation's private copy in `.stems/python`, or this Mac's own 3.10–3.13) | Runs the helper | PSF License |
+
 No new npm packages.
 

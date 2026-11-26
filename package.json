@@ -21,6 +21,7 @@
     "doctor": "bash scripts/doctor.sh",
     "stems-setup": "bash scripts/stems-setup.sh",
     "ffglitch-setup": "bash scripts/ffglitch-setup.sh",
+    "matting-setup": "bash scripts/matting-setup.sh",
     "bench-media": "bash scripts/bench-media.sh",
     "detect-lab": "bash scripts/detect-lab.sh",
     "test-media": "bash scripts/make-test-media.sh",

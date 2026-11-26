@@ -122,6 +122,12 @@ const bridge: GinosaBridge = {
     finish: (id) => ipcRenderer.invoke('export:finish', id),
     cancel: (id) => ipcRenderer.invoke('export:cancel', id)
   },
+  matting: {
+    status: () => ipcRenderer.invoke('matting:status'),
+    setUp: () => ipcRenderer.invoke('matting:setUp'),
+    onLine: (listener: (line: string) => void) => listen('matting:setupLine', listener),
+    bench: (video, frames, sizes) => ipcRenderer.invoke('matting:bench', video, frames, sizes)
+  },
   bake: {
     status: () => ipcRenderer.invoke('bake:status'),
     setUp: () => ipcRenderer.invoke('bake:setUp'),

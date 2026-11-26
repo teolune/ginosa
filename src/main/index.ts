@@ -9,6 +9,7 @@ import { isHarnessRun, parseHarnessArgs, writeHarnessFile, type HarnessOptions }
 import { analyseExport } from './export/analyse'
 import { registerExportIpc } from './export/export-service'
 import { registerBakeIpc } from './export/bake-service'
+import { registerMattingIpc } from './matting/matting-service'
 import { registerMediaIpc } from './media/media-ipc'
 import { AppMenu } from './menu'
 import { normaliseProjectPath, OpenProjects, RecentProjects } from './project-service'
@@ -455,6 +456,7 @@ app.whenReady().then(async () => {
   registerExportIpc()
   const services = await registerMediaIpc(() => mainWindow, snapshotMode ? { cacheRoot: join(app.getPath('userData'), 'ginosa Cache') } : {})
   registerBakeIpc(services.cache)
+  registerMattingIpc()
 
   if (harnessMode) {
     if (!harness) return
@@ -476,7 +478,8 @@ app.whenReady().then(async () => {
   if (snapshotMode) {
     if (!snapshot) return
     // The heavy-conditions scenario runs several long parts (about 45 s when all pass); the detection bench separates whole songs.
-    const limit = snapshot.scenario === 'heavy' ? 180 : snapshot.scenario === 'detectbench' ? 1800 : 60
+    // The matting speed test loads MatAnyone 2 four times and mattes 58 frames at each size.
+    const limit = snapshot.scenario === 'heavy' ? 180 : snapshot.scenario === 'detectbench' ? 1800 : snapshot.scenario === 'mattingbench' ? 900 : snapshot.scenario === 'mattingsetup' ? 1500 : 60
     setTimeout(() => {
       console.error(`[snapshot] timed out after ${limit} s`)
       app.exit(4)

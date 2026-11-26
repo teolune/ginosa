@@ -43,6 +43,23 @@ export interface ExportAnalysis {
   tags: { primaries: string | null; transfer: string | null; matrix: string | null; range: string | null }
 }
 
+/** AI matting (M17): whether MatAnyone 2 is set up (main/matting/matting-service.ts). */
+export interface MattingStatus {
+  ready: boolean
+  detail: string | null
+}
+
+/** The M17 speed test's results (scripts/matting/bench.py). */
+export interface MattingBench {
+  video: string
+  size: [number, number]
+  frames: number
+  device: string
+  torch: string
+  loadSeconds: number
+  runs: Array<{ workingSize: [number, number]; fps: number; msPerFrame: number; slowestMs: number; alphaMean: number; gpuMemoryMB?: number }>
+}
+
 /** Datamosh Bake (M15): a bake to make from frames the interface sends (see main/export/bake-service.ts). */
 export interface BakeBegin {
   projectId: string
@@ -359,6 +376,14 @@ export interface GinosaBridge {
     frame(id: string, bytes: Uint8Array): Promise<void>
     finish(id: string): Promise<ExportResult>
     cancel(id: string): Promise<void>
+  }
+  /** AI matting (M17): MatAnyone 2's setup and the speed test. */
+  matting: {
+    status(): Promise<MattingStatus>
+    /** Runs npm run matting-setup's script; resolves with its exit code, 0 when it worked. */
+    setUp(): Promise<number>
+    onLine(listener: (line: string) => void): () => void
+    bench(video: string, frames: number, sizes: number[]): Promise<MattingBench>
   }
   /** Datamosh Bake (M15): FFglitch's state, and bakes made from frames sent here. */
   bake: {
