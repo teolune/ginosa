@@ -456,7 +456,7 @@ app.whenReady().then(async () => {
   registerExportIpc()
   const services = await registerMediaIpc(() => mainWindow, snapshotMode ? { cacheRoot: join(app.getPath('userData'), 'ginosa Cache') } : {})
   registerBakeIpc(services.cache)
-  registerMattingIpc()
+  registerMattingIpc(services.cache, snapshotMode)
 
   if (harnessMode) {
     if (!harness) return
@@ -479,7 +479,7 @@ app.whenReady().then(async () => {
     if (!snapshot) return
     // The heavy-conditions scenario runs several long parts (about 45 s when all pass); the detection bench separates whole songs.
     // The matting speed test loads MatAnyone 2 four times and mattes 58 frames at each size.
-    const limit = snapshot.scenario === 'heavy' ? 180 : snapshot.scenario === 'detectbench' ? 1800 : snapshot.scenario === 'mattingbench' ? 900 : snapshot.scenario === 'mattingsetup' ? 1500 : 60
+    const limit = snapshot.scenario === 'heavy' ? 180 : snapshot.scenario === 'detectbench' ? 1800 : snapshot.scenario === 'mattingbench' ? 900 : snapshot.scenario === 'mattingsetup' ? 1500 : snapshot.scenario === 'aimatte' || snapshot.scenario === 'aimattereal' ? 900 : 60
     setTimeout(() => {
       console.error(`[snapshot] timed out after ${limit} s`)
       app.exit(4)

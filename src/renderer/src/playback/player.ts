@@ -24,6 +24,8 @@ import { checkpointEvery } from '@engine/timeline/temporal'
 import { renderCache } from '../render-cache/render-cache'
 import { bakeStore } from '@engine/datamosh/bakes'
 import { bakeController } from './bake-controller'
+import { matteController } from './matte-controller'
+import { matteStore } from '@engine/matting/mattes'
 import { programView } from './program-view'
 
 export type PlaybackResolution = 1 | 0.5 | 0.25
@@ -651,7 +653,7 @@ export class Player extends Observable {
       // New curves (a Channel Rack edit, say): the picture uses them from its next frame; sounds whose Volume they move, from now.
       if (!this.starting) this.audio?.setModulation(this.host.modulation?.() ?? null)
       // A bake that came (or went) while playing: playing starts again here, so its frames are decoding before they're shown.
-      if (bakeStore.version !== this.bakesAtStart && !this.starting) {
+      if (bakeStore.version + matteStore.version !== this.bakesAtStart && !this.starting) {
         void this.play(this.rate, this.currentTime())
         return
       }
@@ -669,7 +671,7 @@ export class Player extends Observable {
     }
     // Nothing in the picture changed (a selection, the tool, a window): it isn't drawn again.
     const preview = this.host.scene(true)
-    const scene = { sequence: preview?.sequence ?? project.sequence, media: project.media, playhead: this.host.playhead, modulation: this.host.modulation?.() ?? null, bakes: bakeStore.version }
+    const scene = { sequence: preview?.sequence ?? project.sequence, media: project.media, playhead: this.host.playhead, modulation: this.host.modulation?.() ?? null, bakes: bakeStore.version + matteStore.version }
     const last = this.shownScene
     // Curves rebuilt the same (same id) change nothing in the picture.
     const sameModulation = last?.modulation === scene.modulation || (last?.modulation?.id !== undefined && last.modulation.id === scene.modulation?.id)
@@ -721,7 +723,8 @@ export class Player extends Observable {
     this.lastClock = from
     this.wallStart = performance.now()
     this.sequenceAtStart = project.sequence
-    this.bakesAtStart = bakeStore.version
+    // Bakes (M15) and AI mattes (M17): when one comes or goes, playing starts again there.
+    this.bakesAtStart = bakeStore.version + matteStore.version
     this.stats = { fps: 0, dropped: 0, renderMs: 0, lagMs: 0, cached: 0 }
     this.debug = { skipped: 0, missing: {} }
     this.presentedCount = 0
@@ -1075,12 +1078,15 @@ export const player = new Player({
     // A bake finishing changes what a Datamosh Bake shows (M15).
     const d = bakeController.subscribe(listener)
     const e = programView.subscribe(listener)
+    // …and an AI Matte finishing, what its masks show (M17).
+    const f = matteController.subscribe(listener)
     return () => {
       a()
       b()
       c()
       d()
       e()
+      f()
     }
   }
 })

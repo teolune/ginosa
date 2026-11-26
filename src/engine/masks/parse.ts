@@ -40,7 +40,7 @@ function parseMatte(v: unknown, where: string): MatteSettings {
   const rough = v['rough']
   const quality = v['quality']
   if (!ROUGH.includes(rough as MatteRough)) throw new MaskFormatError(`${where}.rough should be rectangle, ellipse or path`)
-  return { clipId: str(v, 'clipId', where), offset: Math.max(0, num(v, 'offset', where)), rough: rough as MatteRough, quality: QUALITIES.includes(quality as MatteQuality) ? (quality as MatteQuality) : 'standard' }
+  return { clipId: str(v, 'clipId', where), offset: Math.max(0, num(v, 'offset', where)), rough: rough as MatteRough, quality: QUALITIES.includes(quality as MatteQuality) ? (quality as MatteQuality) : 'standard', auto: v['auto'] === true }
 }
 const MODES: MaskMode[] = ['add', 'subtract', 'intersect']
 

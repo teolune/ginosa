@@ -4,6 +4,7 @@ import { formatBytes } from '../media-panel/format'
 import { mediaController } from '../state/media-controller'
 import { projectController } from '../state/project-controller'
 import { bakeController } from '../playback/bake-controller'
+import { matteController } from '../playback/matte-controller'
 import { renderCache } from '../render-cache/render-cache'
 
 const GB = 1024 ** 3
@@ -195,6 +196,8 @@ export function CacheManagerWindow() {
       if (category === 'all' || category === 'renders') renderCache.reload()
       // Datamosh bakes (M15): those gone are made again.
       if (category === 'all' || category === 'bakes') bakeController.reload()
+      // AI mattes (M17): those gone show their rough shapes until made again.
+      if (category === 'all' || category === 'mattes') matteController.reload()
     }
     await refresh()
   }

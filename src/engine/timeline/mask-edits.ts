@@ -171,7 +171,7 @@ export function addMatte(
     const shape = newShape(shapeId, 'matte', sequence.settings)
     const motion = resolveClip(clip, time).motion
     shape.position = [Math.round(motion.positionX), Math.round(motion.positionY)]
-    shape.matte = { clipId, offset: Math.max(0, time - clip.start), rough: 'ellipse', quality: 'standard' }
+    shape.matte = { clipId, offset: Math.max(0, time - clip.start), rough: 'ellipse', quality: 'standard', auto: false }
     if (maskId === null) sequence.masks.push({ id: made, name: nextMaskName(sequence as Sequence), shapes: [shape] })
     else findMask(sequence, maskId).shapes.push(shape)
     if (use) {
@@ -189,9 +189,9 @@ export function addMatte(
   return command
 }
 
-/** An AI Matte's settings: its rough shape's kind, its quality, or (with `at`) the frame it's outlined on. */
-export function setMatte(maskId: string, shapeId: string, changes: Partial<Pick<MatteSettings, 'rough' | 'quality'>> & { at?: Ticks }): TimelineCommand {
-  const label = changes.at !== undefined ? 'Outline Here' : changes.rough ? 'Change Rough Shape' : 'Change Matte Quality'
+/** An AI Matte's settings: its rough shape's kind, its quality, whether it's made (Make Matte), or (with `at`) the frame it's outlined on. */
+export function setMatte(maskId: string, shapeId: string, changes: Partial<Pick<MatteSettings, 'rough' | 'quality' | 'auto'>> & { at?: Ticks }): TimelineCommand {
+  const label = changes.at !== undefined ? 'Outline Here' : changes.rough ? 'Change Rough Shape' : changes.auto !== undefined ? (changes.auto ? 'Make Matte' : 'Stop Making Matte') : 'Change Matte Quality'
   return timelineCommand(label, (draft) => {
     const sequence = draft.sequence
     const shape = findShape(sequence, maskId, shapeId)
@@ -199,6 +199,7 @@ export function setMatte(maskId: string, shapeId: string, changes: Partial<Pick<
     const settings = shape.matte
     if (changes.rough) settings.rough = changes.rough
     if (changes.quality) settings.quality = changes.quality
+    if (changes.auto !== undefined) settings.auto = changes.auto
     if (changes.at !== undefined) {
       const clip = sequence.clips.find((c) => c.id === settings.clipId)
       if (!clip) throw new CommandError('The clip it follows is gone')

@@ -60,6 +60,55 @@ export interface MattingBench {
   runs: Array<{ workingSize: [number, number]; fps: number; msPerFrame: number; slowestMs: number; alphaMean: number; gpuMemoryMB?: number }>
 }
 
+/** AI Matte (M17): a matte to make from frames the interface sends (see main/matting/matting-service.ts). */
+export interface MatteBegin {
+  projectId: string
+  /** The matte's key (matteKey): its file is mattes/<key>.mp4 in the project's cache. */
+  key: string
+  /** The working size (matteSize): the frames sent and the matte written. */
+  width: number
+  height: number
+  rate: FrameRate
+  frames: number
+  /** The frame (from the clip's start) the outline is drawn on. */
+  keyFrame: number
+  /** The rough shape on that frame, one byte a pixel (255 inside). */
+  rough: Uint8Array
+}
+
+export interface MatteFile {
+  key: string
+  path: string
+  frames: number
+  size: number
+  info: MediaInfo
+  /** How sure SAM 2.1 was of its outline, and how much of the rough shape it fills. */
+  outline?: { score: number; insideRough: number }
+  seconds?: number
+}
+
+export interface MatteProgress {
+  id: string
+  stage: 'loading' | 'outline' | 'matting' | 'encoding'
+  /** Frames matted so far, out of `frames` (stage matting). */
+  done: number
+  frames: number
+}
+
+/** SAM 2.1's outline of the person in the rough shape, on one frame (raw, one byte a pixel, 0 or 255). */
+export interface MatteOutline {
+  ok: boolean
+  error?: string
+  score?: number
+  insideRough?: number
+  seconds?: number
+  mask?: Uint8Array
+  /** Which of the candidates is the outline. */
+  chosen?: number
+  /** Every outline SAM 2.1 offered (its three guesses, and its single answer for a box). */
+  candidates?: Array<{ kind: string; score: number; inside: number; spill: number; covers: number; mask?: Uint8Array }>
+}
+
 /** Datamosh Bake (M15): a bake to make from frames the interface sends (see main/export/bake-service.ts). */
 export interface BakeBegin {
   projectId: string
@@ -384,6 +433,16 @@ export interface GinosaBridge {
     setUp(): Promise<number>
     onLine(listener: (line: string) => void): () => void
     bench(video: string, frames: number, sizes: number[]): Promise<MattingBench>
+    /** The project's finished mattes (mattes/ in its cache). */
+    list(projectId: string): Promise<MatteFile[]>
+    /** SAM 2.1's outline on one frame (RGBA, width × height) inside the rough shape (one byte a pixel). */
+    outline(width: number, height: number, frame: Uint8Array, rough: Uint8Array): Promise<MatteOutline>
+    /** Starts a matte; then every frame in order (RGBA at the working size), then finish. */
+    begin(request: MatteBegin): Promise<string>
+    frame(id: string, index: number, rgba: Uint8Array): Promise<void>
+    finish(id: string): Promise<MatteFile>
+    cancel(id: string): Promise<void>
+    onProgress(listener: (progress: MatteProgress) => void): () => void
   }
   /** Datamosh Bake (M15): FFglitch's state, and bakes made from frames sent here. */
   bake: {
@@ -433,6 +492,14 @@ export interface GinosaBridge {
     analyseExport(path: string, xs: number[]): Promise<ExportAnalysis | null>
     /** renders/export/<name> (snapshot mode only). */
     exportPath(name: string): Promise<string | null>
+    /** The M17 test clip (a figure crossing a room) and its true matte, made once into media/test. */
+    matteFigure(): Promise<{ video: string; truth: string; width: number; height: number; frames: number; fps: number }>
+    /** A one-person matte on media/test/bgremover_left.mp4 against the reference of everyone, with a comparison sheet. */
+    scoreReference(matte: string, frames: number[]): Promise<{ frames: number; framesWithMatte: number; meanPrecision: number | null; worstPrecision: number | null; meanPersonIou: number | null; medianPersonIou: number | null; precision: Array<number | null>; personIou: Array<number | null>; sheet: string }>
+    /** One frame of the test clip's true matte (1280 × 720, one byte a pixel). */
+    matteTruth(frame: number): Promise<Uint8Array>
+    /** A matte against the true one: overlap (IoU) per frame and mean error. */
+    scoreMatte(matte: string, truth: string, width: number, height: number): Promise<{ frames: number; meanIou: number; worstIou: number; worstFrame: number; meanError: number; ious: number[] }>
     ready(): Promise<void>
     /** Saves a JSON report next to the screenshot (renders/ui/<scenario>.json). */
     report(data: unknown): Promise<void>

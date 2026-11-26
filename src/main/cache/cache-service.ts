@@ -4,7 +4,7 @@ import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 /**
  * Everything ginosa generates lives under one cache root, kept apart from your media:
  *
- *   <root>/<project id>/thumbnails | waveforms | optimised | proxies | renders | analysis | bakes
+ *   <root>/<project id>/thumbnails | waveforms | optimised | proxies | renders | analysis | bakes | mattes
  *
  * Deletion is only possible through `remove()`, which refuses any path that isn't a
  * project folder or category folder inside the root. Originals can't be reached.

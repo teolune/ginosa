@@ -61,7 +61,7 @@ afterEach(() => matteStore.clear())
 describe('AI Matte: the shape', () => {
   it('is added round the clip’s centre, outlined on the playhead’s frame, and used by the effect', () => {
     const { clip, shape, made } = setup()
-    expect(shape()).toMatchObject({ kind: 'matte', feather: 0, position: [960, 540], size: [432, 864], matte: { clipId: clip().id, offset: s(2), rough: 'ellipse', quality: 'standard' } })
+    expect(shape()).toMatchObject({ kind: 'matte', feather: 0, position: [960, 540], size: [432, 864], matte: { clipId: clip().id, offset: s(2), rough: 'ellipse', quality: 'standard', auto: false } })
     expect(clip().effects[0]!.mask).toEqual({ id: made.maskId, invert: false })
     // Until its matte is ready it's its rough shape.
     expect(resolveShape(shape(), s(4))).toMatchObject({ kind: 'ellipse', position: [960, 540], matte: { shapeId: made.shapeId } })

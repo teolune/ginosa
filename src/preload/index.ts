@@ -126,7 +126,14 @@ const bridge: GinosaBridge = {
     status: () => ipcRenderer.invoke('matting:status'),
     setUp: () => ipcRenderer.invoke('matting:setUp'),
     onLine: (listener: (line: string) => void) => listen('matting:setupLine', listener),
-    bench: (video, frames, sizes) => ipcRenderer.invoke('matting:bench', video, frames, sizes)
+    bench: (video, frames, sizes) => ipcRenderer.invoke('matting:bench', video, frames, sizes),
+    list: (projectId) => ipcRenderer.invoke('matting:list', projectId),
+    outline: (width, height, frame, rough) => ipcRenderer.invoke('matting:outline', width, height, frame, rough),
+    begin: (request) => ipcRenderer.invoke('matting:begin', request),
+    frame: (id, index, rgba) => ipcRenderer.invoke('matting:frame', id, index, rgba),
+    finish: (id) => ipcRenderer.invoke('matting:finish', id),
+    cancel: (id) => ipcRenderer.invoke('matting:cancel', id),
+    onProgress: (listener) => listen('matting:progress', listener)
   },
   bake: {
     status: () => ipcRenderer.invoke('bake:status'),
@@ -164,6 +171,10 @@ const bridge: GinosaBridge = {
     testLook: () => ipcRenderer.invoke('snapshot:testLook'),
     analyseExport: (path, xs) => ipcRenderer.invoke('snapshot:analyseExport', path, xs),
     exportPath: (name) => ipcRenderer.invoke('snapshot:exportPath', name),
+    matteFigure: () => ipcRenderer.invoke('snapshot:matteFigure'),
+    matteTruth: (frame) => ipcRenderer.invoke('snapshot:matteTruth', frame),
+    scoreReference: (matte, frames) => ipcRenderer.invoke('snapshot:scoreReference', matte, frames),
+    scoreMatte: (matte, truth, width, height) => ipcRenderer.invoke('snapshot:scoreMatte', matte, truth, width, height),
     ready: () => ipcRenderer.invoke('snapshot:ready'),
     report: (data) => ipcRenderer.invoke('snapshot:report', data)
   }

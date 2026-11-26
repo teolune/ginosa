@@ -27,6 +27,8 @@ export interface MatteSettings {
   offset: number
   rough: MatteRough
   quality: MatteQuality
+  /** True once Make Matte is pressed: from then on the matte is made again whenever an edit changes it. */
+  auto: boolean
 }
 export type MaskMode = 'add' | 'subtract' | 'intersect'
 

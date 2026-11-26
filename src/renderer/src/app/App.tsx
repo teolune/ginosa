@@ -24,6 +24,7 @@ import { addEffect, setEffectValues } from '@engine/timeline/effect-edits'
 import { runEffectGpuTest } from '../playback/effect-gpu-test'
 import { runMaskGpuTest } from '../playback/mask-gpu-test'
 import { runMatteGpuTest } from '../playback/matte-gpu-test'
+import { aiMatteRealTest, aiMatteTest } from '../playback/ai-matte-test'
 import { runColourLightGpuTest } from '../playback/colour-light-gpu-test'
 import { runGradientMapGpuTest } from '../playback/gradient-map-gpu-test'
 import { runLookLutGpuTest } from '../playback/look-lut-gpu-test'
@@ -694,6 +695,22 @@ async function runSnapshotScenario(scenario: string): Promise<void> {
     }
     case 'masksgpu': {
       await window.ginosa.snapshot.report(await runMaskGpuTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
+      break
+    }
+    case 'aimatte': {
+      // M17 "done when": an AI Matte made through the app, against the test clip's true matte.
+      await window.ginosa.snapshot.report(await aiMatteTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
+      workspaceController.open('masks')
+      workspaceController.focus('masks')
+      timelineController.zoomToFit()
+      await wait(1500)
+      break
+    }
+    case 'aimattereal': {
+      // M17 on real footage: an AI Matte on a football player against a background remover's result.
+      await window.ginosa.snapshot.report(await aiMatteRealTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
+      timelineController.zoomToFit()
+      await wait(1500)
       break
     }
     case 'mattegpu': {
