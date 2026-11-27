@@ -127,6 +127,14 @@ export function PerformanceSquares() {
           ctx.strokeStyle = sq.colour
           ctx.lineWidth = 1
           ctx.strokeRect(x + 0.5, 8.5, size - 1, size - 1)
+          if (sq.numeral) {
+            // After the 11 colours, a round's numeral in white at 50%: I, II, III…
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
+            ctx.font = `600 ${Math.max(7, Math.round(size * (sq.numeral.length > 2 ? 0.34 : 0.48)))}px ui-serif, Georgia, serif`
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            ctx.fillText(sq.numeral, x + size / 2, 8 + size / 2 + 1)
+          }
         })
       }
       frame = requestAnimationFrame(draw)

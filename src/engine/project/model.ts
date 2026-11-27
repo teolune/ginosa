@@ -238,6 +238,11 @@ export interface Sequence {
   rack: Rack
   /** Multi-camera groups (W5, decision 134). */
   multicam: MulticamGroup[]
+  /**
+   * Each effect source's colour (M18): its place in the colour list (11 colours, then round
+   * again with a numeral), by source key (source-colours.ts). Kept up to date by every timeline edit.
+   */
+  sourceColours?: Record<string, number>
 }
 
 /**
@@ -409,7 +414,8 @@ export function createProject({ name, settings, createId = defaultId, now = () =
       masks: [],
       marks: { in: null, out: null },
       rack: { rows: [], sections: [] },
-      multicam: []
+      multicam: [],
+      sourceColours: {}
     },
     media: [],
     bins: []

@@ -1,3 +1,4 @@
+import { assignSourceColours } from './source-colours'
 import type { Draft } from 'immer'
 import { pruneAutomation } from './automation-prune'
 import { CommandError, type Command } from '../project/commands'
@@ -71,6 +72,8 @@ export function timelineCommand(label: string, apply: (draft: Draft<Project>, co
       command.notice = undefined
       apply(draft, command)
       syncLinkedRamps(draft.sequence)
+      // Every effect source keeps its colour; new ones take the first free (M18).
+      assignSourceColours(draft.sequence as Sequence)
     }
   }
   return command

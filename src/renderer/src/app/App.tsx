@@ -724,13 +724,16 @@ async function runSnapshotScenario(scenario: string): Promise<void> {
       projectController.dispatch(placeMedia({ mediaId: media.id, sourceIn: 0, sourceOut: secondsToTicks(4), at: 0, videoTrackId: v1, audioTrackId: null, mode: 'overwrite' }))
       const clip = projectController.project!.sequence.clips.find((c) => c.kind === 'video')!
       projectController.dispatch(applyBuiltinPreset([clip.id], 'builtin:mosh-freeze-drift', 0))
-      projectController.dispatch(addEffect([clip.id], 'invert'))
+      // 13 effect sources: the 11 colours, then the first two again with I.
+      for (let i = 0; i < 12; i++) projectController.dispatch(addEffect([clip.id], 'invert'))
       player.setLevel(6)
       timelineController.setPlayhead(secondsToTicks(1.5))
       await wait(800)
       document.querySelector<HTMLButtonElement>('.perf-button')?.click()
       await wait(600)
-      await window.ginosa.snapshot.report({ verdict: document.querySelector('.perf-pop') && player.squares.length === 2 ? 'pass' : 'fail', level: player.level, squares: player.squares.map((q) => q.name) })
+      const squares = player.squares.map((q) => `${q.colour}${q.numeral ? ` ${q.numeral}` : ''}`)
+      const right = squares.length === 13 && squares[11] === '#F2A7B8 I' && squares[12] === '#F3B1A2 I' && squares[10] === '#E0C1E5'
+      await window.ginosa.snapshot.report({ verdict: document.querySelector('.perf-pop') && right ? 'pass' : 'fail', level: player.level, squares })
       break
     }
     case 'perfsliderexport': {

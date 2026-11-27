@@ -1,3 +1,4 @@
+import { assignSourceColours } from '../timeline/source-colours'
 import { BANDS, type BandId } from '../audio/analysis'
 import { FRAME_RATES } from '../time'
 import type { AudioStreamInfo, Bin, ColourInfo, ColourInput, MediaColour, MediaInfo, MediaItem, VideoStreamInfo } from './media'
@@ -762,6 +763,9 @@ export function parseProject(input: string | unknown): Project {
     else clip.multicam = { groupId: ref.groupId, angleId: ref.angleId, angleEffects: Array.isArray(ref.angleEffects) ? ref.angleEffects.filter((id): id is string => typeof id === 'string') : [] }
   }
   syncLinkedRamps({ id: '', name: '', settings: { width: 1, height: 1, frameRate: '25', sampleRate: 48_000 }, tracks, clips, markers, audioSources, beatGrid, modulators, masks, marks, rack, multicam })
+  // Effect sources' colours (M18): those saved, and the first free for any without (older files).
+  const coloured: { tracks: typeof tracks; clips: typeof clips; sourceColours?: Record<string, number> } = { tracks, clips, sourceColours: parseSourceColours(sequence['sourceColours']) }
+  assignSourceColours(coloured)
 
   return {
     schemaVersion: PROJECT_SCHEMA_VERSION,
@@ -786,9 +790,18 @@ export function parseProject(input: string | unknown): Project {
       masks,
       marks,
       rack,
-      multicam
+      multicam,
+      sourceColours: coloured.sourceColours ?? {}
     },
     media,
     bins
   }
+}
+
+/** Saved source colours (M18): source key → place in the colour list. Anything else is dropped. */
+function parseSourceColours(value: unknown): Record<string, number> {
+  if (!isObject(value)) return {}
+  const out: Record<string, number> = {}
+  for (const [key, index] of Object.entries(value)) if (typeof index === 'number' && Number.isInteger(index) && index >= 0) out[key] = index
+  return out
 }

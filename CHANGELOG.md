@@ -1,5 +1,10 @@
 # Changelog
 
+## Performance Mode's colours (27 Nov 2026)
+
+- **Your 11 colours** (#F2A7B8, #F3B1A2, #F5C6A5, #F1E2A5, #BFD5AE, #B6E0D2, #B7DFE7, #B7D4EF, #C1C7ED, #D1BCEC, #E0C1E5) for Performance Mode's squares. Each effect source (an adjustment layer, an effect on a clip, an automation clip) holds a colour: a new one takes the first colour free and keeps it, saved with the project, so a square stays the same colour while you play and edit. Once all 11 are taken they come round again with **I** in white at 50% in the square, then **II**, and so on. Deleting a source frees its colour for the next one made. Older projects get colours when they open.
+- **Measured:** `perfsliderui` (`"verdict":"pass"`): 13 sources show the 11 colours in order, then the first two again with I. Tests: 526 (4 new: the list and its rounds, first free, freeing, copies, undo, saving and older files).
+
 ## Performance slider (M18, 27 Nov 2026)
 
 - **The performance slider** (your design, decision 124): the Full menu under the preview is now a button. Click it and a small slider opens above it (click away or press Esc to fold it back), with six steps from **System Default** (purple, at the bottom) to **Performance Mode** (the brightest pink, at the top). Drag the slider, click a step, or use ↑ and ↓. Each step only changes the preview: export always runs everything in full.

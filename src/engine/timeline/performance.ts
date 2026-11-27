@@ -4,23 +4,23 @@ import type { EffectInstance } from '../effects/types'
 import type { Clip, Sequence } from '../project/model'
 import type { Ticks } from '../time'
 import type { VideoLayer } from './render-plan'
+import { sourceColour, sourceKey } from './source-colours'
 import { clipEnd } from './timeline'
 
 /**
  * Performance Mode (M18, decision 124): effects don't run in the preview; each effect source
- * playing shows as a square of its colour along the top of the frame: an adjustment layer, an
+ * playing shows as a square of its colour (source-colours.ts) along the top of the frame: an adjustment layer, an
  * effect on a clip, an automation clip. Its brightness follows its strength (Mix, the layer's
  * opacity) and what moves it now (its linked values, an automation clip's curve), so the rhythm
  * still shows.
  */
 
-/** Every square's colour until the effects' own colours arrive (your hex list): the purple accent. */
-export const SQUARE_COLOUR = '#bb91fa'
-
 export interface EffectSquare {
   key: string
   name: string
+  /** Its source's colour (source-colours.ts), and the round's numeral drawn in it ('' in the first round). */
   colour: string
+  numeral: string
   /** 0–1. */
   level: number
 }
@@ -57,14 +57,14 @@ export function effectSquares(sequence: Sequence, layers: readonly VideoLayer[],
     const strength = (e: EffectInstance) => effectStrength(stored?.effects.find((x) => x.id === e.id), e)
     if (clip.adjustment) {
       const level = (clip.opacity / 100) * layer.weight * (on.map(strength).reduce((a, b) => a + b, 0) / on.length)
-      out.push({ key: clip.id, name: clip.name, colour: SQUARE_COLOUR, level: clamp(level) })
+      out.push({ key: sourceKey(clip.id), name: clip.name, ...sourceColour(sequence, sourceKey(clip.id)), level: clamp(level) })
     } else {
-      for (const e of on) out.push({ key: `${clip.id}:${e.id}`, name: `${clip.name} › ${effectById(e.effectId)?.name ?? 'Effect'}`, colour: SQUARE_COLOUR, level: clamp(strength(e) * layer.weight) })
+      for (const e of on) out.push({ key: sourceKey(clip.id, e.id), name: `${clip.name} › ${effectById(e.effectId)?.name ?? 'Effect'}`, ...sourceColour(sequence, sourceKey(clip.id, e.id)), level: clamp(strength(e) * layer.weight) })
     }
   }
   for (const clip of sequence.clips) {
     if (clip.kind !== 'automation' || !clip.automation || time < clip.start || time >= clipEnd(clip)) continue
-    out.push({ key: clip.id, name: clip.name, colour: SQUARE_COLOUR, level: clamp(automationValue(clip.automation.points, clip.sourceIn + (time - clip.start))) })
+    out.push({ key: sourceKey(clip.id), name: clip.name, ...sourceColour(sequence, sourceKey(clip.id)), level: clamp(automationValue(clip.automation.points, clip.sourceIn + (time - clip.start))) })
   }
   return out
 }

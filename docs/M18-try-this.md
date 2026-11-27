@@ -20,9 +20,9 @@ cat renders/ui/perfslider.json
 npm start
 ```
 
-- [ ] `npm run check` ends with **Tests 522 passed (522)**.
+- [ ] `npm run check` ends with **Tests 526 passed (526)**.
 - [ ] `perfsliderexport`: `"verdict":"pass"`, `"worstDifference":0`.
-- [ ] `perfsliderui.png`: the slider open above the button, purple at the bottom and pink at the top, with Performance Mode picked. Two squares sit in the frame's top-left corner, one for Datamosh and one for Invert. The picture is blocky and has no effects.
+- [ ] `perfsliderui.png`: the slider open above the button, purple at the bottom and pink at the top, with Performance Mode picked. Thirteen squares sit along the top of the frame (Datamosh and twelve Inverts). The picture is blocky and has no effects.
 - [ ] `perfslider`: `"verdict":"pass"`. It takes about 3 minutes and uses your two Apple Log clips (read only).
   - `"msPerSecondOfPlay"` falls at each step from 1 to 5: about 600, 280, 170, 85 and 45.
   - `"stillAfterJumpMs"` is a few seconds at steps 1 and 2, and under 100 from step 3 up.
@@ -37,9 +37,11 @@ npm start
 - [ ] **Performance Mode:** play. No effects run. A square for each effect source playing (an adjustment layer, an effect on a clip, an automation clip) sits along the top of the frame and pulses with its strength, so you still see the rhythm.
 - [ ] Back at **System Default**, everything looks as before. Export at any step: the file is the same.
 
-## Still to come
+## Colours
 
-- Your hex list of effect colours. Until then every square is the purple accent.
+- [ ] `perfsliderui.png` shows 13 squares: your 11 colours in order, then the first two again with **I** in them.
+- [ ] In your project, add effects to a clip in Performance Mode: each new one takes the next colour. Delete one, and the next effect you add takes its colour.
+- [ ] Play: each square keeps its colour the whole way. Save, close and open the project again: the same colours.
 
 ## Anything wrong
 

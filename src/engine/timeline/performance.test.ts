@@ -9,7 +9,8 @@ import { placeMedia, setClipProperties, type TimelineCommand } from './edits'
 import { addAdjustmentLayer, addEffect, setEffectValues } from './effect-edits'
 import { setAnimated, setValue } from './keyframe-edits'
 import { videoLayersAt } from './render-plan'
-import { effectSquares, effectStrength, shownScale, SQUARE_COLOUR } from './performance'
+import { effectSquares, effectStrength, shownScale } from './performance'
+import { SOURCE_COLOURS } from './source-colours'
 
 const s = secondsToTicks
 let counter = 0
@@ -75,7 +76,8 @@ describe('Performance Mode: the squares', () => {
       ['a › Mosaic', 1],
       [layer.name, 0.5]
     ])
-    expect(squares.every((q) => q.colour === SQUARE_COLOUR)).toBe(true)
+    // Each source its own colour from the list, in the order they were made.
+    expect(squares.map((q) => [q.colour, q.numeral])).toEqual([[SOURCE_COLOURS[0], ''], [SOURCE_COLOURS[1], ''], [SOURCE_COLOURS[2], '']])
   })
 
   it('a linked value lights its square as far as it is through its range; an automation clip, as its curve', () => {
