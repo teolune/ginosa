@@ -61,7 +61,9 @@ export class LayerBuilder {
       packed = packMask(shapes)
       this.packed.set(shapes, packed)
     }
-    return { ...packed, invert: ref.invert, frame: masks.frame, onClip: ref.followClip && layer?.item ? clipMaskSpace(layer, masks.frame) : null }
+    // An AI Matte (M17) already follows its clip: Follow clip doesn't apply to a mask with one.
+    const follows = ref.followClip && layer?.item && !shapes.some((s) => s.kind === 'matte' || s.matte)
+    return { ...packed, invert: ref.invert, frame: masks.frame, onClip: follows ? clipMaskSpace(layer!, masks.frame) : null }
   }
 
   /** An adjustment layer: its effects on everything beneath, with its opacity × transition weight, within its mask. */

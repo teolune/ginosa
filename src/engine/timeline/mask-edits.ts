@@ -345,7 +345,8 @@ export function moveShapeKeyframe(ref: MaskValueRef, keyframeId: string, to: Tic
 export function setPathPoints(maskId: string, shapeId: string, points: PathPoint[], label = 'Edit Path'): TimelineCommand {
   const command = timelineCommand(label, (draft) => {
     const shape = findShape(draft.sequence, maskId, shapeId)
-    if (shape.kind !== 'path') throw new CommandError('Only pen paths have points')
+    // A pen path, or an AI Matte drawn as one (its rough shape).
+    if (shape.kind !== 'path' && shape.kind !== 'matte') throw new CommandError('Only pen paths have points')
     if (points.length < 3) throw new CommandError('A path needs at least three points')
     if (!points.every((p) => [p.x, p.y, p.inX, p.inY, p.outX, p.outY].every((v) => Number.isFinite(v)))) throw new CommandError('Path points need numbers')
     shape.points = points.map((p) => ({ ...p }))

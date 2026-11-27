@@ -13,6 +13,9 @@ import { projectController } from '../state/project-controller'
 import { workspaceController } from '../state/workspace'
 import { timelineController as tl } from '../timeline/timeline-controller'
 import { maskController } from './mask-controller'
+import { matteClip, matteKeyTime, matteSourceSize } from '@engine/matting/mattes'
+import { frameTicks } from '@engine/timeline/timeline'
+import { matteController, type ShownOutline } from '../playback/matte-controller'
 
 /**
  * The selected mask shape drawn over the Program monitor (while the Masks window is
@@ -128,6 +131,41 @@ function outline(shape: MaskShape, r: ResolvedShape, scale: number, className: s
 
 const IDENTITY: Affine = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
 
+/** An AI Matte (M17) is drawn and dragged as its rough shape. */
+const asDrawn = (shape: MaskShape): MaskShape => (shape.kind === 'matte' ? { ...shape, kind: shape.matte?.rough ?? 'ellipse' } : shape)
+
+/** Show Outline's picture: SAM 2.1's outline, tinted, at the matte's working size (made once per outline). */
+const outlinePictures = new WeakMap<ShownOutline, string>()
+function outlinePicture(outline: ShownOutline): string {
+  let url = outlinePictures.get(outline)
+  if (!url) {
+    const canvas = document.createElement('canvas')
+    canvas.width = outline.width
+    canvas.height = outline.height
+    const ctx = canvas.getContext('2d')!
+    const image = ctx.createImageData(outline.width, outline.height)
+    for (let i = 0; i < outline.mask.length; i++) if (outline.mask[i]! > 127) image.data.set([170, 120, 255, 120], i * 4)
+    ctx.putImageData(image, 0, 0)
+    url = canvas.toDataURL()
+    outlinePictures.set(outline, url)
+  }
+  return url
+}
+
+/** SAM 2.1's outline where the clip is on the frame it's outlined on (shown only on that frame). */
+function OutlineImage({ project, shape, playhead }: { project: Project; shape: MaskShape; playhead: number }) {
+  useObservable(matteController)
+  if (matteController.showing?.shapeId !== shape.id) return null
+  const outline = matteController.shownOutline(shape)
+  const clip = matteClip(project.sequence, shape)
+  if (!outline || !clip || !shape.matte) return null
+  const at = matteKeyTime(project.sequence, clip, shape.matte)
+  if (Math.abs(playhead - at) >= frameTicks(project.sequence) / 2) return null
+  const source = matteSourceSize(project.sequence, project.media, clip)
+  const m = compose(motionMatrix(resolveClip(clip, at).motion), { a: source.width / outline.width, b: 0, c: 0, d: source.height / outline.height, e: 0, f: 0 })
+  return <image className="matte-outline" href={outlinePicture(outline)} width={outline.width} height={outline.height} transform={`matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`} preserveAspectRatio="none" pointerEvents="none" />
+}
+
 function compose(m: Affine, n: Affine): Affine {
   // m after n.
   return { a: m.a * n.a + m.c * n.b, b: m.b * n.a + m.d * n.b, c: m.a * n.c + m.c * n.d, d: m.b * n.c + m.d * n.d, e: m.a * n.e + m.c * n.f + m.e, f: m.b * n.e + m.d * n.f + m.f }
@@ -158,8 +196,9 @@ export function MaskOverlay({ width, height }: { width: number; height: number }
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag | null>(null)
   const mask = maskController.mask
-  const shape = maskController.shape
-  if (!maskController.overlay || !mask || !shape || !workspaceController.isOpen('masks')) return null
+  const stored = maskController.shape
+  if (!maskController.overlay || !mask || !stored || !workspaceController.isOpen('masks')) return null
+  const shape = asDrawn(stored)
   const playhead = tl.playhead
   const r = resolveShape(shape, playhead)
   const scaleNow = Number(shapeValueAt(shape, 'scale', playhead))
@@ -276,10 +315,11 @@ export function MaskOverlay({ width, height }: { width: number; height: number }
         }
       }}
     >
+      {stored.kind === 'matte' && <OutlineImage project={projectController.project!} shape={stored} playhead={playhead} />}
       <g transform={`matrix(${view.a} ${view.b} ${view.c} ${view.d} ${view.e} ${view.f})`}>
       {others.map((s) => (
         <g key={s.id} opacity={0.45}>
-          {outline(s, resolveShape(s, playhead), Number(shapeValueAt(s, 'scale', playhead)), 'mask-outline live')}
+          {outline(asDrawn(s), resolveShape(s, playhead), Number(shapeValueAt(s, 'scale', playhead)), 'mask-outline live')}
         </g>
       ))}
       {live && outline(shape, live, Number(shapeValueAt(shape, 'scale', playhead, modulationController.context)), 'mask-outline live')}

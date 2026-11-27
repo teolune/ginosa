@@ -951,6 +951,12 @@ h3 { margin: 12px 0 4px; font-size: 12px; }
 .bake-status progress { width: 100%; height: 4px; }
 .bake-status.bake-ready { color: var(--ok); background: rgba(63, 178, 127, 0.1); }
 .bake-status.bake-failed { color: var(--bad); background: rgba(229, 96, 77, 0.1); }
+/* AI Matte (M17) in the Masks window. */
+.matte-settings { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 8px; }
+.matte-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.matte-row .spacer { flex: 1; }
+.bake-status.bake-none, .bake-status.bake-unavailable { color: var(--text-dim, inherit); }
+.matte-outline { opacity: 1; mix-blend-mode: screen; }
 .bake-status.bake-unavailable { color: var(--warn); background: rgba(224, 164, 58, 0.1); }
 
 /* Typing a knob's value (right-click a knob). */

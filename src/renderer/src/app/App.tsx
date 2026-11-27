@@ -24,7 +24,7 @@ import { addEffect, setEffectValues } from '@engine/timeline/effect-edits'
 import { runEffectGpuTest } from '../playback/effect-gpu-test'
 import { runMaskGpuTest } from '../playback/mask-gpu-test'
 import { runMatteGpuTest } from '../playback/matte-gpu-test'
-import { aiMatteRealTest, aiMatteTest } from '../playback/ai-matte-test'
+import { aiMatteRealTest, aiMatteTest, aiMatteUiTest } from '../playback/ai-matte-test'
 import { runColourLightGpuTest } from '../playback/colour-light-gpu-test'
 import { runGradientMapGpuTest } from '../playback/gradient-map-gpu-test'
 import { runLookLutGpuTest } from '../playback/look-lut-gpu-test'
@@ -702,6 +702,13 @@ async function runSnapshotScenario(scenario: string): Promise<void> {
       await window.ginosa.snapshot.report(await aiMatteTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
       workspaceController.open('masks')
       workspaceController.focus('masks')
+      timelineController.zoomToFit()
+      await wait(1500)
+      break
+    }
+    case 'aimatteui': {
+      // M17 through the interface: New AI Matte, the rough shape, Show Outline, Make Matte.
+      await window.ginosa.snapshot.report(await aiMatteUiTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
       timelineController.zoomToFit()
       await wait(1500)
       break

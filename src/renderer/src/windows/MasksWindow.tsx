@@ -2,10 +2,11 @@ import { useState } from 'react'
 import type { ParamValue } from '@engine/effects/types'
 import type { InterpolationPreset } from '@engine/keyframes/keyframes'
 import { shapeValueAt } from '@engine/masks/masks'
-import { MASK_KIND_LABELS, MASK_PARAMS, maskParams, type Mask, type MaskMode, type MaskParam, type MaskShape, type MaskShapeKind } from '@engine/masks/types'
+import { MASK_KIND_LABELS, MASK_PARAMS, maskParams, type Mask, type MaskMode, type MaskParam, type MaskShape, type MaskShapeKind, type MatteRough } from '@engine/masks/types'
 import type { Sequence } from '@engine/project/model'
 import {
   addMask,
+  addMatte,
   addShape,
   addShapeKeyframe,
   duplicateMask,
@@ -35,6 +36,7 @@ import { workspaceController } from '../state/workspace'
 import { timelineController as tl } from '../timeline/timeline-controller'
 import { LinkToAudioDialog } from './LinkToAudioDialog'
 import { ScrubNumber } from './EffectControlsWindow'
+import { clipForMatte, MatteSettings } from './MatteSettings'
 
 /**
  * The Masks window (M9): the sequence's shared masks, the shapes each is made of (combined
@@ -43,7 +45,13 @@ import { ScrubNumber } from './EffectControlsWindow'
  */
 
 const dispatch = (command: Parameters<typeof projectController.dispatch>[0]) => projectController.dispatch(command)
-const KINDS: MaskShapeKind[] = ['rectangle', 'ellipse', 'path', 'edge', 'luminance']
+const KINDS: MaskShapeKind[] = ['rectangle', 'ellipse', 'path', 'edge', 'luminance', 'matte']
+/** An AI Matte's settings that its rough shape's kind has (M17). */
+const ROUGH_PARAMS: Record<MatteRough, MaskParam[]> = {
+  rectangle: ['position', 'size', 'rotation', 'roundness', 'feather', 'expansion', 'opacity'],
+  ellipse: ['position', 'size', 'rotation', 'feather', 'expansion', 'opacity'],
+  path: ['position', 'scale', 'rotation', 'feather', 'expansion', 'opacity']
+}
 const MODE_LABELS: Record<MaskMode, string> = { add: 'Add', subtract: 'Subtract', intersect: 'Intersect' }
 
 const KIND_HELP: Record<MaskShapeKind, string> = {
@@ -193,11 +201,18 @@ export function MasksWindow() {
   const masks = sequence.masks
   const mask = maskController.mask ?? null
   const shape = maskController.shape ?? null
+  // An AI Matte follows the selected video clip (or the topmost one at the playhead).
+  const matteClipId = clipForMatte(project)
   const create = (kind: MaskShapeKind) => {
-    const command = addMask(kind)
+    const command = kind === 'matte' ? addMatte(matteClipId!, tl.playhead, null) : addMask(kind)
     if (dispatch(command)) maskController.select(command.maskId, command.shapeId)
   }
-  const kindMenu = (pick: (kind: MaskShapeKind) => void): MenuEntry[] => KINDS.map((kind) => ({ label: MASK_KIND_LABELS[kind], onSelect: () => pick(kind) }))
+  const kindMenu = (pick: (kind: MaskShapeKind) => void): MenuEntry[] =>
+    KINDS.map((kind) =>
+      kind === 'matte'
+        ? { label: matteClipId ? `AI Matte (follows a person in ${project.sequence.clips.find((c) => c.id === matteClipId)!.name})` : 'AI Matte (select a video clip first)', disabled: !matteClipId, onSelect: () => pick(kind) }
+        : { label: MASK_KIND_LABELS[kind], onSelect: () => pick(kind) }
+    )
   const open = (event: React.MouseEvent, items: MenuEntry[]) => setMenu({ x: event.clientX, y: event.clientY, items })
   return (
     <div className="masks-window">
@@ -268,7 +283,7 @@ export function MasksWindow() {
                 <input type="checkbox" checked={maskController.overlay} onChange={(e) => maskController.setOverlay(e.target.checked)} /> Show on monitor
               </label>
               <button className="button compact" onClick={(event) => open(event, kindMenu((kind) => {
-                const command = addShape(mask.id, kind)
+                const command = kind === 'matte' ? addMatte(matteClipId!, tl.playhead, mask.id) : addShape(mask.id, kind)
                 if (dispatch(command)) maskController.selectShape(command.shapeId)
               }))}>
                 + Shape
@@ -309,7 +324,8 @@ export function MasksWindow() {
                   <span className="fx-title">{MASK_KIND_LABELS[shape.kind]}</span>
                 </div>
                 <p className="muted small mask-hint">{KIND_HELP[shape.kind]}</p>
-                {maskParams(shape.kind).map((param) => (
+                {shape.kind === 'matte' && <MatteSettings mask={mask} shape={shape} />}
+                {(shape.kind === 'matte' ? ROUGH_PARAMS[shape.matte?.rough ?? 'ellipse'] : maskParams(shape.kind)).map((param) => (
                   <MaskParamRow key={`${shape.id}:${param}`} mask={mask} shape={shape} param={param} />
                 ))}
               </>

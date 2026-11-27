@@ -42,7 +42,8 @@ import { Icon } from '../app/Icon'
 import { PLAYHEAD_THROTTLE, STATE_AND_PLAYHEAD, useObservable } from '../state/observable'
 import { projectController } from '../state/project-controller'
 import { timelineController } from '../timeline/timeline-controller'
-import { addMaskTo, setClipMask, setEffectMask } from '@engine/timeline/mask-edits'
+import { addMaskTo, addMatte, setClipMask, setEffectMask } from '@engine/timeline/mask-edits'
+import { MatteStatus } from './MatteSettings'
 import type { MaskRef } from '@engine/masks/types'
 import { maskController } from '../masks/mask-controller'
 
@@ -463,7 +464,17 @@ function MaskRow({ clip, effectId, value, locked }: { clip: Clip; effectId: stri
     const command = addMaskTo(clip.id, effectId, 'rectangle')
     if (projectController.dispatch(command)) maskController.edit(command.maskId)
   }
+  // An AI Matte (M17) following this clip's person: a new mask with it, used here.
+  const createMatte = () => {
+    const command = addMatte(clip.id, timelineController.playhead, null, { clipId: clip.id, effectId })
+    if (projectController.dispatch(command)) {
+      maskController.edit(command.maskId)
+      maskController.selectShape(command.shapeId)
+    }
+  }
+  const mattes = value ? (masks.find((m) => m.id === value.id)?.shapes.filter((s) => s.kind === 'matte') ?? []) : []
   return (
+    <>
     <div className="fx-row fx-mask-row" title={effectId !== null ? 'Where this effect shows' : clip.adjustment ? 'Where this adjustment layer applies' : 'Where this clip shows: outside the mask it’s transparent'}>
       <span className="fx-label">Mask</span>
       <span className="fx-values">
@@ -475,6 +486,7 @@ function MaskRow({ clip, effectId, value, locked }: { clip: Clip; effectId: stri
           onChange={(event) => {
             const id = event.target.value
             if (id === '__new') create()
+            else if (id === '__matte') createMatte()
             else set(id ? { id, invert: value?.invert ?? false, followClip: value?.followClip } : null)
           }}
         >
@@ -486,6 +498,7 @@ function MaskRow({ clip, effectId, value, locked }: { clip: Clip; effectId: stri
           ))}
           <option disabled>──────────</option>
           <option value="__new">New Mask…</option>
+          {!clip.adjustment && clip.kind === 'video' && <option value="__matte">New AI Matte (follows a person in this clip)…</option>}
         </select>
         {value && (
           <>
@@ -493,8 +506,8 @@ function MaskRow({ clip, effectId, value, locked }: { clip: Clip; effectId: stri
               <input type="checkbox" checked={value.invert} disabled={locked} onChange={(event) => set({ ...value, invert: event.target.checked })} /> Invert
             </label>
             {!clip.adjustment && (
-              <label className="mod-check" title="Follow clip: the mask moves, scales and turns with this clip's Motion. Off: it stays where it is on the frame.">
-                <input type="checkbox" checked={value.followClip === true} disabled={locked} onChange={(event) => set({ ...value, followClip: event.target.checked })} /> Follow clip
+              <label className="mod-check" title={mattes.length ? 'An AI Matte already follows its own clip (its shapes move with it)' : "Follow clip: the mask moves, scales and turns with this clip's Motion. Off: it stays where it is on the frame."}>
+                <input type="checkbox" checked={value.followClip === true && mattes.length === 0} disabled={locked || mattes.length > 0} onChange={(event) => set({ ...value, followClip: event.target.checked })} /> Follow clip
               </label>
             )}
             <button
@@ -508,6 +521,10 @@ function MaskRow({ clip, effectId, value, locked }: { clip: Clip; effectId: stri
         )}
       </span>
     </div>
+    {mattes.map((s) => (
+      <MatteStatus key={s.id} shape={s} />
+    ))}
+    </>
   )
 }
 

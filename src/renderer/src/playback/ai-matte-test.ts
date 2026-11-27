@@ -8,6 +8,7 @@ import { getGpu } from '../gpu/shared'
 import { mediaController } from '../state/media-controller'
 import { projectController } from '../state/project-controller'
 import { timelineController } from '../timeline/timeline-controller'
+import { workspaceController } from '../state/workspace'
 import { Compositor } from './compositor'
 import { ExactRenderer } from './exact-render'
 import { LayerBuilder } from './layers'
@@ -249,4 +250,98 @@ export async function aiMatteRealTest() {
     hidden: { frames: '150–199', medianIou: hidden },
     score
   }
+}
+
+/** Picks an option in a <select> as a person would (React sees the change). */
+function choose(select: HTMLSelectElement, value: string): void {
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, value)
+  select.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+const until = async (test: () => boolean, ms: number, what: string) => {
+  const started = performance.now()
+  while (!test()) {
+    if (performance.now() - started > ms) throw new Error(`${what} didn’t happen in ${ms / 1000} s`)
+    await new Promise((r) => setTimeout(r, 100))
+  }
+}
+
+const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.matte-settings button')].find((b) => b.textContent?.trim() === label) ?? null
+
+/**
+ * M17 through the interface: on the football clip, Effect Controls › Mask › New AI Matte on the
+ * clip (where it shows), the rough shape as a rectangle round the ball carrier, Show Outline
+ * (SAM 2.1's outline on the Program monitor), Make Matte (clicked), and its status. Ends with
+ * the outline shown over the matted clip, for the screenshot.
+ */
+export async function aiMatteUiTest() {
+  const reasons: string[] = []
+  const status = await matteController.status()
+  if (!status.ready) return { verdict: 'fail', reasons: [`AI matting isn't set up: ${status.detail}`] }
+  matteController.automatic = true
+  const file = (await window.ginosa.snapshot.testMedia()).find((f) => f.endsWith('bgremover_left.mp4'))
+  if (!file) return { verdict: 'fail', reasons: ['media/test/bgremover_left.mp4 is missing'] }
+  await mediaController.importPaths([file], null)
+  await until(() => projectController.project!.media.some((m) => m.name === 'bgremover_left'), 10_000, 'Importing the clip')
+  await new Promise((r) => setTimeout(r, 1500))
+  const item = projectController.project!.media.find((m) => m.name === 'bgremover_left')!
+  const v1 = projectController.project!.sequence.tracks.find((t) => t.kind === 'video')!.id
+  projectController.dispatch(placeMedia({ mediaId: item.id, sourceIn: 0, sourceOut: s(8), at: 0, videoTrackId: v1, audioTrackId: null, mode: 'overwrite' }))
+  const clip = () => projectController.project!.sequence.clips.find((c) => c.trackId === v1)!
+  timelineController.select([clip().id], 'replace')
+  timelineController.setPlayhead(s(4))
+  workspaceController.open('effect-controls')
+  await new Promise((r) => setTimeout(r, 600))
+
+  // Effect Controls › the clip's Mask (where it shows) › New AI Matte.
+  const select = document.querySelector<HTMLSelectElement>('.fx-mask-row select')
+  if (!select) return { verdict: 'fail', reasons: ['Effect Controls has no Mask menu for the clip'] }
+  const offered = [...select.options].some((o) => o.value === '__matte')
+  if (!offered) reasons.push('the Mask menu doesn’t offer New AI Matte')
+  choose(select, '__matte')
+  await until(() => clip().mask !== null, 3000, 'New AI Matte')
+  const maskId = clip().mask!.id
+  const mask = () => projectController.project!.sequence.masks.find((m) => m.id === maskId)!
+  const shape = () => mask().shapes[0]!
+  if (shape().kind !== 'matte' || shape().matte?.clipId !== clip().id) reasons.push(`New AI Matte made a ${shape().kind}, not an AI Matte following the clip`)
+  workspaceController.open('masks')
+  workspaceController.focus('masks')
+  await until(() => document.querySelector('.matte-settings') !== null, 3000, 'The Masks window showing the AI Matte’s settings')
+
+  // A rectangle round the ball carrier (x 155–435, y 140–560 of the clip, placed by its Motion).
+  const rough = document.querySelector<HTMLSelectElement>('.matte-settings select')!
+  choose(rough, 'rectangle')
+  await until(() => shape().matte?.rough === 'rectangle', 2000, 'Choosing a rectangle')
+  const centre = applyAffine(motionMatrix(clip().motion), 295, 350)
+  const k = clip().motion.scale / 100
+  projectController.dispatch(setShapeValues(maskId, shape().id, { position: [centre.x, centre.y], size: [280 * k, 420 * k] }, s(4)))
+  if (matteController.stateOf(shape()).kind !== 'none') reasons.push(`before Make Matte it said ${matteController.stateOf(shape()).kind}`)
+
+  // Show Outline.
+  button('Show Outline')?.click()
+  await until(() => matteController.showing?.busy === false, 120_000, 'Show Outline')
+  if (matteController.showing?.error) reasons.push(`Show Outline failed: ${matteController.showing.error}`)
+  await new Promise((r) => setTimeout(r, 300))
+  const drawn = document.querySelector('.mask-overlay .matte-outline') !== null
+  if (!drawn) reasons.push('the outline isn’t drawn on the Program monitor')
+
+  // Make Matte.
+  const make = button('Make Matte')
+  if (!make || make.disabled) reasons.push('Make Matte isn’t there to click')
+  make?.click()
+  await until(() => shape().matte?.auto === true, 2000, 'Make Matte')
+  await new Promise((r) => setTimeout(r, 2500))
+  const during = matteController.stateOf(shape()).kind
+  const stop = button('Stop') !== null
+  if (during !== 'making' || !stop) reasons.push(`while making it said ${during}${stop ? '' : ', with no Stop button'}`)
+  await matteController.idle()
+  await new Promise((r) => setTimeout(r, 500))
+  const text = document.querySelector('.matte-settings .bake-status')?.textContent ?? ''
+  if (!/Matte ready: 200 frames/.test(text)) reasons.push(`the status says “${text}”, not that the matte is ready`)
+  const ecText = document.querySelector('.fx-mask-row + .bake-status')?.textContent ?? ''
+  if (!/Matte ready/.test(ecText)) reasons.push(`Effect Controls says “${ecText}” under the Mask menu`)
+  const followDisabled = document.querySelector<HTMLInputElement>('.fx-mask-row .mod-check:nth-of-type(2) input')?.disabled
+  // The picture: the clip shown only where the ball carrier is, with his outline over it.
+  timelineController.setPlayhead(s(4))
+  return { verdict: reasons.length ? 'fail' : 'pass', reasons, offered, drawn, during, status: text, effectControls: ecText, followClipOff: followDisabled }
 }

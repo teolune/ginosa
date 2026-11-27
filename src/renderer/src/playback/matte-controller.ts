@@ -133,7 +133,10 @@ function roughRaster(polygon: Float32Array, width: number, height: number): Uint
 class MatteController extends Observable {
   private projectId: string | null = null
   private timer: number | null = null
-  private running: { key: string; id: string | null; cancelled: boolean } | null = null
+  /** The matte being made; `forExport`: made because an export needs it (not for Make Matte). */
+  private running: { key: string; id: string | null; cancelled: boolean; forExport: boolean } | null = null
+  /** Show Outline: the shape whose outline is shown on the Program monitor, and whether it's being worked out. */
+  showing: { shapeId: string; busy: boolean; error: string | null } | null = null
   private progress = new Map<string, MatteState>()
   private failed = new Map<string, string>()
   private available: MattingStatus | null = null
@@ -232,8 +235,9 @@ class MatteController extends Observable {
     const project = projectController.project
     if ((project?.id ?? null) !== this.projectId) this.openProject(project)
     if (this.timer !== null) window.clearTimeout(this.timer)
-    // A matte nobody wants any more (its key changed) stops now.
-    if (this.running && project && !this.wanted(project, true).some((w) => w.key === this.running!.key) && !this.wanted(project).some((w) => w.key === this.running!.key)) this.cancelRunning()
+    // A matte nobody wants any more (its key changed, or Make Matte was turned off) stops now.
+    const running = this.running
+    if (running && project && !this.wanted(project, running.forExport).some((w) => w.key === running.key)) this.cancelRunning()
     this.notify()
     if (!this.automatic) return
     this.timer = window.setTimeout(() => {
@@ -313,7 +317,7 @@ class MatteController extends Observable {
         await new Promise<void>((resolve) => this.waiters.push(resolve))
         continue
       }
-      await this.make(project, todo[0]!)
+      await this.make(project, todo[0]!, true)
     }
   }
 
@@ -382,6 +386,24 @@ class MatteController extends Observable {
     }
   }
 
+  /** Show Outline: works SAM's outline out (if it isn't yet) and shows it on the Program monitor. */
+  async showOutline(maskId: string, shapeId: string): Promise<void> {
+    this.showing = { shapeId, busy: true, error: null }
+    this.notify()
+    try {
+      await this.outline(maskId, shapeId)
+      if (this.showing?.shapeId === shapeId) this.showing = { shapeId, busy: false, error: null }
+    } catch (error) {
+      if (this.showing?.shapeId === shapeId) this.showing = { shapeId, busy: false, error: (error as Error).message }
+    }
+    this.notify()
+  }
+
+  hideOutline(): void {
+    this.showing = null
+    this.notify()
+  }
+
   /** The outline shown for a shape, if it's still its rough shape's (Show Outline). */
   shownOutline(shape: MaskShape): ShownOutline | null {
     const o = this.outlines.get(shape.id)
@@ -389,8 +411,8 @@ class MatteController extends Observable {
   }
 
   /** Makes one matte: renders the clip's frames into the main process, which mattes and writes it. */
-  async make(project: Project, wanted: Wanted): Promise<ReadyMatte> {
-    const running = { key: wanted.key, id: null as string | null, cancelled: false }
+  async make(project: Project, wanted: Wanted, forExport = false): Promise<ReadyMatte> {
+    const running = { key: wanted.key, id: null as string | null, cancelled: false, forExport }
     this.running = running
     const check = () => {
       if (running.cancelled) throw new Cancelled()
