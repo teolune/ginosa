@@ -173,6 +173,7 @@ const bridge: GinosaBridge = {
     exportPath: (name) => ipcRenderer.invoke('snapshot:exportPath', name),
     matteFigure: () => ipcRenderer.invoke('snapshot:matteFigure'),
     matteTruth: (frame) => ipcRenderer.invoke('snapshot:matteTruth', frame),
+    checkMatteExport: (exported, footage, matte, crop, width, height) => ipcRenderer.invoke('snapshot:checkMatteExport', exported, footage, matte, crop, width, height),
     scoreReference: (matte, frames) => ipcRenderer.invoke('snapshot:scoreReference', matte, frames),
     scoreMatte: (matte, truth, width, height) => ipcRenderer.invoke('snapshot:scoreMatte', matte, truth, width, height),
     ready: () => ipcRenderer.invoke('snapshot:ready'),

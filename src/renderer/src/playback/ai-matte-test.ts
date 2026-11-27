@@ -13,6 +13,7 @@ import { Compositor } from './compositor'
 import { ExactRenderer } from './exact-render'
 import { LayerBuilder } from './layers'
 import { matteController } from './matte-controller'
+import { exporter } from './exporter'
 
 /**
  * M17 "done when": an AI Matte made through the app on a test clip of a figure crossing a busy
@@ -341,7 +342,23 @@ export async function aiMatteUiTest() {
   const ecText = document.querySelector('.fx-mask-row + .bake-status')?.textContent ?? ''
   if (!/Matte ready/.test(ecText)) reasons.push(`Effect Controls says “${ecText}” under the Mask menu`)
   const followDisabled = document.querySelector<HTMLInputElement>('.fx-mask-row .mod-check:nth-of-type(2) input')?.disabled
+
+  // Export: the clip only where its matte is, over black (the clip is fitted to the middle of the frame).
+  const out = (await window.ginosa.snapshot.exportPath('aimatte.mov'))!
+  const exported = await exporter.run(projectController.project!, { format: 'prores-422hq', container: 'mov', bitrateMbps: 40, keyframeSeconds: 1 }, out)
+  let exportCheck: Awaited<ReturnType<typeof window.ginosa.snapshot.checkMatteExport>> | null = null
+  if (!exported) reasons.push(`the export didn’t finish: ${exporter.state.kind === 'failed' ? exporter.state.error : exporter.state.kind}`)
+  else {
+    const key = matteKey(projectController.project!.sequence, projectController.project!.media, shape())!
+    const w = Math.round(800 * (clip().motion.scale / 100))
+    const h = Math.round(600 * (clip().motion.scale / 100))
+    const crop = `${w}:${h}:${Math.round(clip().motion.positionX - w / 2)}:${Math.round(clip().motion.positionY - h / 2)}`
+    exportCheck = await window.ginosa.snapshot.checkMatteExport(out, file, matteStore.get(key)!.path, crop, 800, 600)
+    if (exportCheck.frames !== 200) reasons.push(`the export check compared ${exportCheck.frames} frames, not 200`)
+    if (!(exportCheck.worstError <= 0.02)) reasons.push(`on frame ${exportCheck.worstFrame} the export differs from the clip × its matte by ${exportCheck.worstError} (want ≤ 0.02)`)
+    if (!(exportCheck.outsideMean <= 0.01)) reasons.push(`where the matte is empty the export is ${exportCheck.outsideMean} bright, not black`)
+  }
   // The picture: the clip shown only where the ball carrier is, with his outline over it.
   timelineController.setPlayhead(s(4))
-  return { verdict: reasons.length ? 'fail' : 'pass', reasons, offered, drawn, during, status: text, effectControls: ecText, followClipOff: followDisabled }
+  return { verdict: reasons.length ? 'fail' : 'pass', reasons, offered, drawn, during, status: text, effectControls: ecText, followClipOff: followDisabled, export: exportCheck }
 }

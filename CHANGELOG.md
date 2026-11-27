@@ -1,5 +1,21 @@
 # Changelog
 
+## AI matting (M17, 27 Nov 2026)
+
+- **AI Matte** (a new mask shape, decision 136): it follows a person through a clip with a soft matte. Make one from Effect Controls › Mask › **New AI Matte** (it follows that clip), or in the Masks window with **+ New** or **+ Shape** › AI Matte (it follows the selected video clip, or the top one at the playhead). Drag the rough rectangle round the person on the Program monitor; it can be an ellipse or a pen path instead.
+- **Show Outline** draws SAM 2.1's outline of the person on the Program monitor, on the frame it's outlined on; **Outline Here** moves that frame to the playhead. **Make Matte** follows them through the whole clip with MatAnyone 2, forwards from that frame and then backwards, with a progress bar and **Stop**. From then on it's made again by itself after an edit changes it (trimming the clip, moving the rough shape, the quality). Until it's ready the rough shape stands in. Moving the clip along the timeline keeps it, and undo finds an earlier one ready.
+- **Quality:** Fast (540p), Standard (720p) or Best (1080p, slow). Feather softens the matte and Expansion grows or shrinks it, in pixels; it combines with other shapes (Add, Subtract, Intersect) and keyframes like any shape. Up to four AI Mattes show on one frame.
+- **Setting it up:** `npm run matting-setup` (about 750 MB into `.matting/`), or **Set Up AI Matting** where the matte's status says it's needed. MatAnyone 2 is for **non-commercial use only** (S-Lab License 1.0); SAM 2.1 is Apache-2.0 (`DEPENDENCIES.md`).
+- **The cache:** mattes have their own folder in each project's cache, listed in the Cache window as **AI mattes**. Export makes any matte still missing first ("Making the AI Mattes first…").
+- **Measured:**
+  - `mattingbench`: MatAnyone 2 on the M5's GPU at 640×360, 960×540, 1280×720 and 1920×1080: 19.6, 8.7, 4.4 and 1.2 frames a second (1.3, 2.4, 3.4 and 12.3 GB of GPU memory).
+  - `mattegpu` (`"verdict":"pass"`): mattes drawn into the frame's matte picture and read by masks match the CPU on every pixel to within 0.0024 (8 cases: as it is, a channel minus an ellipse, moved with its clip's Motion, Expansion ±, Feather, an effect's mask on a moved clip, an adjustment layer at half resolution). A 4K frame with Expansion 10 and Feather 20: 39 ms.
+  - `aimatte` (`"verdict":"pass"`): a test clip of a figure crossing a busy room, with its true matte: SAM's outline overlaps the figure by 0.978; the matte by 0.997 on average and 0.989 on its worst frame (100 frames in 38 s, loading included); the clip shown through it in the app, 0.994 or better. Moving the clip kept the matte; trimming it didn't; undo found it again, and nothing was made twice.
+  - `aimattereal` (`"verdict":"pass"`): the football clip you gave (its left half), the ball carrier matted from 4 s, against the background remover's result (its right half): 98.7% of the matte is a player; it matches him by 0.904 (median) while he's in view. 200 frames in 31 s.
+  - `aimatteui` (`"verdict":"pass"`): New AI Matte from Effect Controls, a rectangle, Show Outline drawn on the monitor, Make Matte clicked (Stop shown while making), ready in both windows; the export (ProRes, 200 frames) matches the clip × its matte to within 0.0014, and is black outside it.
+  - Tests: 518 (14 new: the shape, its settings and file format, its key, span and sizes, the rough shape in the clip's pixels, the render plan, render cache keys, and the CPU reference).
+- **Known limits:** when the person goes behind others the matte can leave faint scraps of the people in front rather than going empty; a fast, motion-blurred limb can come out faint. One AI Matte follows one person (draw one per person).
+
 ## Grading (M16, 21 Nov 2026)
 
 - **Colour Wheels** (Effects › Colour & Light): Shadows, Midtones and Highlights wheels, as in Lumetri. Drag a wheel's puck towards a colour (double-click to centre it), and the slider beside it for luminance. Underneath they are lift, gamma and gain, and a colour push doesn't change brightness. Each wheel is three ordinary values (hue, amount, luminance), so each keyframes and can be linked to the Channel Rack or the music.

@@ -494,6 +494,8 @@ export interface GinosaBridge {
     exportPath(name: string): Promise<string | null>
     /** The M17 test clip (a figure crossing a room) and its true matte, made once into media/test. */
     matteFigure(): Promise<{ video: string; truth: string; width: number; height: number; frames: number; fps: number }>
+    /** An export against its clip × its AI Matte, on the clip's area of the frame. */
+    checkMatteExport(exported: string, footage: string, matte: string, crop: string, width: number, height: number): Promise<{ frames: number; exportFrames: number; meanError: number; worstError: number; worstFrame: number; outsideMean: number }>
     /** A one-person matte on media/test/bgremover_left.mp4 against the reference of everyone, with a comparison sheet. */
     scoreReference(matte: string, frames: number[]): Promise<{ frames: number; framesWithMatte: number; meanPrecision: number | null; worstPrecision: number | null; meanPersonIou: number | null; medianPersonIou: number | null; precision: Array<number | null>; personIou: Array<number | null>; sheet: string }>
     /** One frame of the test clip's true matte (1280 × 720, one byte a pixel). */

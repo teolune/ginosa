@@ -116,6 +116,14 @@ function registerMattingTestIpc(): void {
     if (code !== 0 || !last.startsWith('{')) throw new Error(`score-reference.py stopped (exit ${code})`)
     return { ...(JSON.parse(last) as object), sheet }
   })
+  /** An export against clip × matte (its clip area: `crop` as FFmpeg's w:h:x:y). */
+  ipcMain.handle('snapshot:checkMatteExport', async (_event, exported: string, footage: string, matte: string, crop: string, width: number, height: number) => {
+    const { python, scripts } = paths()
+    const { code, stdout } = await run(python, [join(scripts, 'check-export.py'), exported, footage, matte, crop, String(width), String(height)], await toolEnv(), () => undefined)
+    const last = stdout.trim().split('\n').pop() ?? ''
+    if (code !== 0 || !last.startsWith('{')) throw new Error(`check-export.py stopped (exit ${code})`)
+    return JSON.parse(last) as unknown
+  })
   ipcMain.handle('snapshot:scoreMatte', async (_event, matte: string, truth: string, width: number, height: number) => {
     const { python, scripts } = paths()
     const { code, stdout } = await run(python, [join(scripts, 'score.py'), matte, truth, String(width), String(height)], await toolEnv(), () => undefined)
