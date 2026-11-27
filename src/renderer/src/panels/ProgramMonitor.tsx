@@ -2,19 +2,14 @@ import { useEffect, useRef } from 'react'
 import { Icon } from '../app/Icon'
 import { useObservable } from '../state/observable'
 import { projectController } from '../state/project-controller'
-import { player, type PlaybackResolution } from '../playback/player'
+import { player } from '../playback/player'
+import { PerformanceSlider, PerformanceSquares } from './PerformanceSlider'
 import { timelineController } from '../timeline/timeline-controller'
 import { MaskOverlay } from '../masks/MaskOverlay'
 import { MulticamOverlay } from '../multicam/MulticamOverlay'
 import { ColourPickOverlay } from '../grading/ColourPickOverlay'
 import { workspaceController } from '../state/workspace'
 import type { Frame } from '../workspace/layout'
-
-const RESOLUTIONS: Array<{ value: PlaybackResolution; label: string }> = [
-  { value: 1, label: 'Full' },
-  { value: 0.5, label: '1/2' },
-  { value: 0.25, label: '1/4' }
-]
 
 /** The preview panel, so the Control Panel can make it full screen. */
 let previewPanel: HTMLElement | null = null
@@ -55,18 +50,7 @@ export function ProgramMonitor({ frame = 'landscape' }: { frame?: Frame }) {
   const timecode = <span className="mono timecode">{timelineController.timecode(timelineController.playhead)}</span>
   const tools = (
     <span className="transport-right">
-      <select
-        className="input compact"
-        title="Playback resolution: lower is lighter on the GPU"
-        value={player.resolution}
-        onChange={(event) => player.setResolution(Number(event.target.value) as PlaybackResolution)}
-      >
-        {RESOLUTIONS.map((r) => (
-          <option key={r.value} value={r.value}>
-            {r.label}
-          </option>
-        ))}
-      </select>
+      <PerformanceSlider />
       <button className={`tool-button ${player.showStats ? 'active' : ''}`} title="Timing overlay: fps, dropped frames, render time, A/V offset" onClick={() => player.toggleStats()}>
         <Icon name="gauge" fallback="fps" />
       </button>
@@ -99,6 +83,7 @@ export function ProgramMonitor({ frame = 'landscape' }: { frame?: Frame }) {
           <MaskOverlay width={settings.width} height={settings.height} />
           <MulticamOverlay />
           <ColourPickOverlay />
+          <PerformanceSquares />
           {player.message && <span className="monitor-message small">{player.message}</span>}
           {player.showStats && (
             <div className="monitor-stats mono">
@@ -106,7 +91,7 @@ export function ProgramMonitor({ frame = 'landscape' }: { frame?: Frame }) {
               <div>dropped {stats.dropped}</div>
               <div>render {stats.renderMs.toFixed(1)} ms</div>
               <div>A/V {stats.lagMs >= 0 ? '+' : ''}{stats.lagMs.toFixed(0)} ms</div>
-              <div>{player.resolution === 1 ? 'Full' : player.resolution === 0.5 ? '1/2' : '1/4'} resolution</div>
+              <div>{player.step.label}{player.level > 1 && player.level < 6 ? ' resolution' : ''}</div>
               {player.temporal && player.temporal.bytes() > 0 && (
                 <div title="Stateful effects' kept frames and checkpoints; approximate frames carried on from an older state after a drop">
                   states {Math.round(player.temporal.bytes() / 1e6)} MB{player.temporal.stats.approximate > 0 ? ` · ${player.temporal.stats.approximate} approx` : ''}

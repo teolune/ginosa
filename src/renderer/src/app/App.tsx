@@ -21,10 +21,12 @@ import { analysisController } from '../audio/analysis-controller'
 import { modulationUi } from '../audio/modulation-ui'
 import { keyframeController } from '../keyframes/keyframe-controller'
 import { addEffect, setEffectValues } from '@engine/timeline/effect-edits'
+import { applyBuiltinPreset } from '@engine/timeline/builtin-presets'
 import { runEffectGpuTest } from '../playback/effect-gpu-test'
 import { runMaskGpuTest } from '../playback/mask-gpu-test'
 import { runMatteGpuTest } from '../playback/matte-gpu-test'
 import { aiMatteRealTest, aiMatteTest, aiMatteUiTest } from '../playback/ai-matte-test'
+import { perfSliderExportTest, perfSliderTest } from '../playback/perf-slider-test'
 import { runColourLightGpuTest } from '../playback/colour-light-gpu-test'
 import { runGradientMapGpuTest } from '../playback/gradient-map-gpu-test'
 import { runLookLutGpuTest } from '../playback/look-lut-gpu-test'
@@ -704,6 +706,38 @@ async function runSnapshotScenario(scenario: string): Promise<void> {
       workspaceController.focus('masks')
       timelineController.zoomToFit()
       await wait(1500)
+      break
+    }
+    case 'perfslider': {
+      // M18: the performance slider's six steps on Datamosh over your 4K Apple Log clips.
+      await window.ginosa.snapshot.report(await perfSliderTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
+      if (!document.querySelector('.perf-pop')) document.querySelector<HTMLButtonElement>('.perf-button')?.click()
+      await wait(800)
+      break
+    }
+    case 'perfsliderui': {
+      // M18: the performance slider open at Performance Mode, over a moshed test clip (for the screenshot).
+      await mediaController.importPaths((await window.ginosa.snapshot.testMedia()).filter((f) => /testsrc_1080p24_h264\.mp4$/.test(f)), null)
+      await wait(1500)
+      const media = projectController.project!.media.find((m) => m.name === 'testsrc_1080p24_h264')!
+      const v1 = projectController.project!.sequence.tracks.find((t) => t.kind === 'video')!.id
+      projectController.dispatch(placeMedia({ mediaId: media.id, sourceIn: 0, sourceOut: secondsToTicks(4), at: 0, videoTrackId: v1, audioTrackId: null, mode: 'overwrite' }))
+      const clip = projectController.project!.sequence.clips.find((c) => c.kind === 'video')!
+      projectController.dispatch(applyBuiltinPreset([clip.id], 'builtin:mosh-freeze-drift', 0))
+      projectController.dispatch(addEffect([clip.id], 'invert'))
+      player.setLevel(6)
+      timelineController.setPlayhead(secondsToTicks(1.5))
+      await wait(800)
+      document.querySelector<HTMLButtonElement>('.perf-button')?.click()
+      await wait(600)
+      await window.ginosa.snapshot.report({ verdict: document.querySelector('.perf-pop') && player.squares.length === 2 ? 'pass' : 'fail', level: player.level, squares: player.squares.map((q) => q.name) })
+      break
+    }
+    case 'perfsliderexport': {
+      // M18: export is the same at every step of the performance slider.
+      await mediaController.importPaths((await window.ginosa.snapshot.testMedia()).filter((f) => /testsrc_1080p24_h264\.mp4$/.test(f)), null)
+      await wait(1500)
+      await window.ginosa.snapshot.report(await perfSliderExportTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
       break
     }
     case 'aimatteui': {

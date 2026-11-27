@@ -3,6 +3,7 @@ import { parseCube, sampleCube, type CubeLut } from '@engine/colour/cube'
 import { unitCube } from '@engine/colour/look-lut'
 import { effectiveColour, type MediaItem } from '@engine/project/media'
 import type { Sequence } from '@engine/project/model'
+import { shownScale } from '@engine/timeline/performance'
 import { defaultMotion, inverseMotion, motionMatrix, sourceSize, type Affine } from '@engine/timeline/motion'
 import type { FrameMasks, VideoLayer } from '@engine/timeline/render-plan'
 import { packMask, type ResolvedShape } from '@engine/masks/masks'
@@ -25,6 +26,11 @@ export class LayerBuilder {
   static readonly STILL_TEXTURE_BYTES = 1024 * 1024 * 1024
   /** Masks packed this frame (a mask several effects share is packed once). */
   private packed = new WeakMap<ResolvedShape[], { data: Float32Array; parts: number }>()
+  /**
+   * The performance slider (M18), preview only: `shownSize` runs a clip's effects at the size
+   * it's shown at (decision 114); `effects` off leaves every effect out (Performance Mode).
+   */
+  preview = { shownSize: false, effects: true }
 
   constructor(
     private readonly compositor: Compositor,
@@ -37,6 +43,7 @@ export class LayerBuilder {
 
   /** A layer's switched-on effects, ready for the GPU (effects missing from this version are skipped). */
   effects(layer: VideoLayer): GpuEffect[] {
+    if (!this.preview.effects) return []
     return layer.clip.effects.flatMap((effect, index) => {
       const manifest = effect.enabled ? effectById(effect.effectId) : undefined
       // Posterize Time is worked out by the render plan: it has no GPU pass.
@@ -102,7 +109,8 @@ export class LayerBuilder {
       blend: layer.clip.blendMode,
       colour: this.colour(layer.item, source),
       effects: this.effects(layer),
-      mask: this.mask(layer.clip.mask, layer.masks, layer)
+      mask: this.mask(layer.clip.mask, layer.masks, layer),
+      ...(this.preview.shownSize ? { shownScale: shownScale(layer.clip) } : {})
     }
   }
 

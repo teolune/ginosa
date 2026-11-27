@@ -1,5 +1,28 @@
 # Changelog
 
+## Performance slider (M18, 27 Nov 2026)
+
+- **The performance slider** (your design, decision 124): the Full menu under the preview is now a button. Click it and a small slider opens above it (click away or press Esc to fold it back), with six steps from **System Default** (purple, at the bottom) to **Performance Mode** (the brightest pink, at the top). Drag the slider, click a step, or use ↑ and ↓. Each step only changes the preview: export always runs everything in full.
+  - **System Default:** full size, everything as exported.
+  - **1/2:** half size, and a clip's effects run at the size it's shown in the frame (a 4K clip fitted to a 1080p frame runs its effects at 1080p sizes, halved).
+  - **1/4:** quarter size, and stateful effects (Datamosh, Posterize Time's holds) don't catch up after a jump: they carry on, or start again, from where you land.
+  - **1/8:** eighth size; while playing, a picture with effects updates every 2nd frame.
+  - **1/16:** sixteenth size; every 4th frame.
+  - **Performance Mode:** sixteenth size with no effects; each effect source playing shows as a square along the top of the frame (an adjustment layer, an effect on a clip, an automation clip), as bright as its strength and what moves it now. Every square is the purple accent until your hex colours arrive.
+- **Measured** (`perfslider`, `"verdict":"pass"`): Datamosh (Freeze & Drift, its Strength on a kick channel) over your two 4K Apple Log clips.
+
+  | Step | A second of playing costs | Each picture | A jump while paused shows in |
+  | --- | --- | --- | --- |
+  | System Default | 607 ms | 24.3 ms | 4.0 s (catching up 149 frames) |
+  | 1/2 | 277 ms | 11.1 ms | 1.8 s |
+  | 1/4 | 170 ms | 6.8 ms | 36 ms |
+  | 1/8 | 84 ms | 6.7 ms | 54 ms |
+  | 1/16 | 46 ms | 7.1 ms | 53 ms |
+  | Performance Mode | 101 ms (every picture) | 4.1 ms | 54 ms |
+
+  These clips already play at about 23 pictures a second at System Default on the M5; the steps leave room for heavier stacks. `perfsliderexport` (`"verdict":"pass"`): the same export at System Default and in Performance Mode, identical (75 frames, difference 0). `perfsliderui` (`"verdict":"pass"`): the slider open at Performance Mode with two squares. Tests: 522 (4 new: the size a clip is shown at, and the squares).
+- **Not done:** the 8-bit GPU work proposed for step 1/4. Some effects keep values between their passes that 8 bits can't hold (Datamosh's motion vectors), so it would break them.
+
 ## AI matting (M17, 27 Nov 2026)
 
 - **AI Matte** (a new mask shape, decision 136): it follows a person through a clip with a soft matte. Make one from Effect Controls › Mask › **New AI Matte** (it follows that clip), or in the Masks window with **+ New** or **+ Shape** › AI Matte (it follows the selected video clip, or the top one at the playhead). Drag the rough rectangle round the person on the Program monitor; it can be an ellipse or a pen path instead.

@@ -27,8 +27,42 @@ import { bakeController } from './bake-controller'
 import { matteController } from './matte-controller'
 import { matteStore } from '@engine/matting/mattes'
 import { programView } from './program-view'
+import { effectSquares, type EffectSquare } from '@engine/timeline/performance'
 
-export type PlaybackResolution = 1 | 0.5 | 0.25
+/** The preview's size, as a part of the sequence's (1 = full). */
+export type PlaybackResolution = number
+
+/** The performance slider's steps (M18, decision 124): 1 = System Default … 6 = Performance Mode. */
+export type PerformanceLevel = 1 | 2 | 3 | 4 | 5 | 6
+
+export interface PerformanceStep {
+  level: PerformanceLevel
+  label: string
+  /** What it does, in a line. */
+  detail: string
+  resolution: PlaybackResolution
+  /** Effects at the size their clip is shown at, never above the plain resolution's (decision 114). */
+  shownSize: boolean
+  /** Stateful effects catch up to their exact state after a jump (off: they carry on, or start again, from where you land). */
+  catchUp: boolean
+  /** While playing, the picture (with its effects) updates every this many frames. */
+  effectsEvery: number
+  /** Effects run (off: Performance Mode, each shown as a square of its colour). */
+  effects: boolean
+  /** The step's colour on the slider: purple at the bottom to the brightest pink at the top. */
+  colour: string
+}
+
+/** Each step only changes the preview: export always runs everything in full. */
+export const PERFORMANCE_STEPS: readonly PerformanceStep[] = [
+  { level: 1, label: 'System Default', detail: 'Full size, everything as exported', resolution: 1, shownSize: false, catchUp: true, effectsEvery: 1, effects: true, colour: '#8b6cff' },
+  { level: 2, label: '1/2', detail: 'Half size; effects at the size their clip is shown', resolution: 0.5, shownSize: true, catchUp: true, effectsEvery: 1, effects: true, colour: '#a866f2' },
+  { level: 3, label: '1/4', detail: 'Quarter size; stateful effects don’t catch up after a jump', resolution: 0.25, shownSize: true, catchUp: false, effectsEvery: 1, effects: true, colour: '#c561e3' },
+  { level: 4, label: '1/8', detail: 'Eighth size; effects update every 2nd frame', resolution: 0.125, shownSize: true, catchUp: false, effectsEvery: 2, effects: true, colour: '#df5ccf' },
+  { level: 5, label: '1/16', detail: 'Sixteenth size; effects update every 4th frame', resolution: 0.0625, shownSize: true, catchUp: false, effectsEvery: 4, effects: true, colour: '#f458b6' },
+  { level: 6, label: 'Performance Mode', detail: 'Sixteenth size; effects off, each shown as a square of its colour', resolution: 0.0625, shownSize: true, catchUp: false, effectsEvery: 1, effects: false, colour: '#ff4fa3' }
+]
+
 
 export interface PlaybackStats {
   /** Frames presented per second, measured. */
@@ -97,7 +131,10 @@ export class Player extends Observable {
   playing = false
   /** 1 = normal; 2, 4, 8 fast forward; negative = reverse (J). Sound plays at 1× only. */
   rate = 1
-  resolution: PlaybackResolution = 1
+  /** The performance slider's step (M18). */
+  level: PerformanceLevel = 1
+  /** Performance Mode: the effect sources playing at the frame shown, as squares (the monitor draws them). */
+  squares: EffectSquare[] = []
   showStats = false
   stats: PlaybackStats = { fps: 0, dropped: 0, renderMs: 0, lagMs: 0, cached: 0 }
   message: string | null = null
@@ -140,6 +177,8 @@ export class Player extends Observable {
   private wallStart = 0
   private startTime: Ticks = 0
   private lastShownFrame = -1
+  /** The last frame whose picture was rendered while playing (steps 4–5 render every 2nd or 4th). */
+  private lastRenderedFrame = -1
   private presentedCount = 0
   /** Frames shown by playback since the app started (for the performance tests). */
   framesShown = 0
@@ -219,6 +258,7 @@ export class Player extends Observable {
         },
         this.temporal
       )
+      this.applyLevel()
       this.catchUp = new ExactRenderer(this.compositor, this.layers, (item) => this.path(item))
       // Every effect's shaders compiled in the background once the first frame is up, so adding one is instant.
       if (!Player.warming) {
@@ -331,10 +371,33 @@ export class Player extends Observable {
     }
   }
 
-  setResolution(resolution: PlaybackResolution): void {
-    this.resolution = resolution
+  get step(): PerformanceStep {
+    return PERFORMANCE_STEPS[this.level - 1]!
+  }
+
+  get resolution(): PlaybackResolution {
+    return this.step.resolution
+  }
+
+  /** The performance slider (M18): changes only the preview. Playing carries on at the new step. */
+  setLevel(level: PerformanceLevel): void {
+    if (level === this.level) return
+    this.level = level
+    this.applyLevel()
+    if (level !== 6) this.squares = []
     this.notify()
-    this.requestStill()
+    if (this.playing) void this.play(this.rate, this.currentTime())
+    else this.requestStill()
+  }
+
+  /** The old resolution menu's values (tests): Full, 1/2 and 1/4 are steps 1–3. */
+  setResolution(resolution: PlaybackResolution): void {
+    this.setLevel(resolution >= 1 ? 1 : resolution >= 0.5 ? 2 : 3)
+  }
+
+  /** What the layers are drawn with at this step. */
+  private applyLevel(): void {
+    if (this.layers) this.layers.preview = { shownSize: this.step.shownSize, effects: this.step.effects }
   }
 
   toggleStats(): void {
@@ -547,6 +610,10 @@ export class Player extends Observable {
     const sequence = project.sequence
     const time = this.host.playhead
     const layers = videoLayersAt(sequence, project.media, time, this.host.modulation?.() ?? null)
+    if (this.level === 6) {
+      this.squares = effectSquares(sequence, layers, time)
+      this.notify()
+    }
     // A cached preview of this frame (M9) is shown as it is.
     const key = renderCache.keyFor(sequence, project.media, this.host.modulation?.() ?? null, Math.floor(time / ticksPerFrame(frameRateOf(sequence.settings)) + 1e-6))
     if (key && renderCache.cached.has(key)) {
@@ -572,7 +639,10 @@ export class Player extends Observable {
     if (layers.some((l) => l.temporal) && this.temporal) {
       const frame = ticksPerFrame(frameRateOf(sequence.settings))
       const from = this.temporal.catchUpFrom(layers, frame)
-      if (!exact && from !== null && (time - from) / frame > PREVIEW_AFTER_FRAMES) {
+      if (!this.step.catchUp) {
+        // Performance slider, step 3 up: no catching up; stateful effects carry on, or start again, from here.
+        if (from !== null) preview = true
+      } else if (!exact && from !== null && (time - from) / frame > PREVIEW_AFTER_FRAMES) {
         preview = true
         this.scheduleExact()
       } else if (!(await this.catchUpTo(sequence, project.media, time, layers, !duringPlayback, () => (duringPlayback ? !this.playing : this.stillRender.again || this.playing)))) return
@@ -731,9 +801,10 @@ export class Player extends Observable {
     this.renderTotal = 0
     this.statsWindowStart = performance.now()
     this.lastShownFrame = -1
+    this.lastRenderedFrame = -1
     // Stateful effects start from their exact state at the first frame.
     const first = videoLayersAt(project.sequence, project.media, from, this.host.modulation?.() ?? null)
-    if (rate > 0 && first.some((l) => l.temporal)) {
+    if (rate > 0 && this.step.catchUp && first.some((l) => l.temporal)) {
       await this.catchUpTo(project.sequence, project.media, Math.floor(from / ticksPerFrame(frameRateOf(project.sequence.settings))) * ticksPerFrame(frameRateOf(project.sequence.settings)), first, false, () => !live())
       if (!live()) return
     }
@@ -890,6 +961,15 @@ export class Player extends Observable {
     const preview = ahead && ahead.key === key && ahead.bitmap ? ahead.bitmap : null
     if (this.rate > 0) this.prefetchPreviews(sequence, project.media, modulation, frameIndex)
 
+    // Performance slider, steps 4–5: a picture with effects updates every 2nd or 4th frame.
+    const every = this.step.effectsEvery
+    if (every > 1 && !preview && this.rate > 0 && this.lastRenderedFrame >= 0 && Math.floor(frameIndex / every) === Math.floor(this.lastRenderedFrame / every) && layers.some((l) => l.clip.effects.some((e) => e.enabled))) {
+      // The decoders still move on (each keeps its sample), so the next update has its frames.
+      for (const layer of layers) if (layer.item && layer.item.kind !== 'image') this.ensureStream(layer, shown, sequence)?.frameAt(ticksToSeconds(layer.sourceTime))
+      this.host.setPlayhead(shown)
+      return
+    }
+    if (this.level === 6) this.squares = effectSquares(sequence, layers, shown)
     const composite: CompositeStep[] = []
     const frames: VideoFrame[] = []
     let missing = false
@@ -941,6 +1021,7 @@ export class Player extends Observable {
       result = this.compositor.previewTexture(preview)
       this.stats.cached++
     } else result = this.compositor.render(composite, scale)
+    this.lastRenderedFrame = frameIndex
     this.show(result)
     frames.forEach((f) => f.close())
     this.probe?.(result, shown)

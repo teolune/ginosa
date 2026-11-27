@@ -479,7 +479,7 @@ app.whenReady().then(async () => {
     if (!snapshot) return
     // The heavy-conditions scenario runs several long parts (about 45 s when all pass); the detection bench separates whole songs.
     // The matting speed test loads MatAnyone 2 four times and mattes 58 frames at each size.
-    const limit = snapshot.scenario === 'heavy' ? 180 : snapshot.scenario === 'detectbench' ? 1800 : snapshot.scenario === 'mattingbench' ? 900 : snapshot.scenario === 'mattingsetup' ? 1500 : ['aimatte', 'aimattereal', 'aimatteui'].includes(snapshot.scenario) ? 900 : 60
+    const limit = snapshot.scenario === 'heavy' ? 180 : snapshot.scenario === 'detectbench' ? 1800 : snapshot.scenario === 'mattingbench' ? 900 : snapshot.scenario === 'mattingsetup' ? 1500 : ['aimatte', 'aimattereal', 'aimatteui', 'perfslider', 'perfsliderexport'].includes(snapshot.scenario) ? 900 : 60
     setTimeout(() => {
       console.error(`[snapshot] timed out after ${limit} s`)
       app.exit(4)

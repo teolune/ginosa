@@ -77,6 +77,11 @@ export interface CompositeLayer {
   effects?: GpuEffect[]
   /** Where the clip shows (decision 51): outside its mask it's transparent. Null: everywhere. */
   mask?: GpuMask | null
+  /**
+   * The performance slider (M18): how large the clip is shown, as a part of its own size. Its
+   * effects then run at that size (times the playback resolution), never larger than without it.
+   */
+  shownScale?: number
 }
 
 /** An adjustment layer: effects on everything composited so far, blended back with opacity and mode. */
@@ -714,7 +719,7 @@ export class Compositor {
       let processed: GPUTexture | null = null
       if (step.effects && step.effects.length > 0) {
         // The clip at its own size (times the playback resolution), then its effects.
-        const s = Math.min(scale, limit / step.width, limit / step.height)
+        const s = Math.min(scale * Math.min(1, step.shownScale ?? 1), limit / step.width, limit / step.height)
         const source = this.take(Math.max(1, Math.round(step.width * s)), Math.max(1, Math.round(step.height * s)))
         const sourceUniform = this.uniform(this.layerUniform(step, scale))
         const resources: Partial<Record<number, GPUBindingResource>> = { 1: this.sampler, 2: { buffer: sourceUniform }, 7: lutView(step.colour) }
