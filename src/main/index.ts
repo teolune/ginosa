@@ -330,6 +330,11 @@ function registerIpc(): void {
   ipcMain.handle('presets:read', () => presets.read())
   ipcMain.handle('presets:write', (_event, data: unknown) => presets.write(data))
 
+  // The effects menu's favourites and your own beat effects (M19; checked in the renderer: engine/effects/library.ts).
+  const effectsMenu = new JsonFile(join(app.getPath('userData'), 'effects-menu.json'))
+  ipcMain.handle('effectsMenu:read', () => effectsMenu.read())
+  ipcMain.handle('effectsMenu:write', (_event, data: unknown) => effectsMenu.write(data))
+
   // The gradient library (M13), like presets; .grd files are only read when imported.
   const gradients = new JsonFile(join(app.getPath('userData'), 'gradient-library.json'))
   ipcMain.handle('gradients:read', () => gradients.read())
@@ -479,7 +484,7 @@ app.whenReady().then(async () => {
     if (!snapshot) return
     // The heavy-conditions scenario runs several long parts (about 45 s when all pass); the detection bench separates whole songs.
     // The matting speed test loads MatAnyone 2 four times and mattes 58 frames at each size.
-    const limit = snapshot.scenario === 'heavy' ? 180 : snapshot.scenario === 'detectbench' ? 1800 : snapshot.scenario === 'mattingbench' ? 900 : snapshot.scenario === 'mattingsetup' ? 1500 : ['aimatte', 'aimattereal', 'aimatteui', 'perfslider', 'perfsliderexport'].includes(snapshot.scenario) ? 900 : 60
+    const limit = ['heavy', 'beateffects'].includes(snapshot.scenario) ? 180 : snapshot.scenario === 'detectbench' ? 1800 : snapshot.scenario === 'mattingbench' ? 900 : snapshot.scenario === 'mattingsetup' ? 1500 : ['aimatte', 'aimattereal', 'aimatteui', 'perfslider', 'perfsliderexport'].includes(snapshot.scenario) ? 900 : 60
     setTimeout(() => {
       console.error(`[snapshot] timed out after ${limit} s`)
       app.exit(4)

@@ -200,7 +200,7 @@ export function applyBuiltinPreset(clipIds: string[], presetId: string, at: Tick
 }
 
 /** A new Edge mask in the sequence, its width and feather fractions of the frame's shorter side; returns its id. */
-function edgeMask(sequence: Sequence, settings: { width: number; feather: number }, newId: IdFactory): string {
+export function edgeMask(sequence: Sequence, settings: { width: number; feather: number }, newId: IdFactory): string {
   const id = newId()
   const side = Math.min(sequence.settings.width, sequence.settings.height)
   const shape = newShape(newId(), 'edge', sequence.settings)

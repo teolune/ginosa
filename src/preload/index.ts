@@ -84,6 +84,10 @@ const bridge: GinosaBridge = {
     read: () => ipcRenderer.invoke('presets:read'),
     write: (data) => ipcRenderer.invoke('presets:write', data)
   },
+  effectsMenu: {
+    read: () => ipcRenderer.invoke('effectsMenu:read'),
+    write: (data) => ipcRenderer.invoke('effectsMenu:write', data)
+  },
   gradients: {
     read: () => ipcRenderer.invoke('gradients:read'),
     write: (data) => ipcRenderer.invoke('gradients:write', data),

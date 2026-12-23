@@ -14,6 +14,14 @@ const feedback: EffectManifest = {
   version: 1,
   colourSpace: 'display',
   time: 'stateful',
+  onBeat: { moves: [{ param: 'amount', amount: 90 }], rest: { amount: 0 } },
+  presets: [
+    { id: 'trails', name: 'Trails', description: 'Movement leaves a trail; nothing zooms.', params: { amount: 88, zoom: 100, mode: 'lighten' } },
+    { id: 'tunnel', name: 'Tunnel', description: 'The picture streams outwards into itself.', params: { amount: 92, zoom: 104 } },
+    { id: 'spiral', name: 'Spiral', description: 'A tunnel that turns.', params: { amount: 92, zoom: 103, rotation: 2 } },
+    { id: 'falling-in', name: 'Falling In', description: 'The picture shrinks away towards the centre.', params: { amount: 90, zoom: 97 } },
+    { id: 'glow', name: 'Glow Echo', description: 'Bright parts build up on each other.', params: { amount: 60, zoom: 101, mode: 'screen' } }
+  ],
   params: [
     { id: 'amount', label: 'Feedback', type: 'number', default: 80, min: 0, max: 100, unit: '%', decimals: 1, help: 'How much of the previous frame stays each frame.' },
     { id: 'zoom', label: 'Zoom', type: 'number', default: 102, min: 50, max: 200, unit: '%', decimals: 2, help: 'The previous frame is scaled by this each frame, around Centre: over 100% it streams outwards.' },

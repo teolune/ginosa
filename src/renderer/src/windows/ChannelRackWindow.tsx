@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { beatAt, beatTime } from '@engine/audio/beat-grid'
 import { DEFAULT_GRID } from '@engine/modulation/curve'
 import { DEFAULT_SECTION_BARS, MAX_SECTION_BARS, STEPS_PER_BEAT, type RackCube, type RackRow, type Sequence } from '@engine/project/model'
@@ -33,6 +33,7 @@ import { detector } from '../rack/detect'
 import { MiniKnob } from '../rack/MiniKnob'
 import { RackOverview } from '../rack/RackOverview'
 import { CHANNEL_DRAG_TYPE, rackUi } from '../rack/rack-ui'
+import { BEAT_DRAG_TYPE, EFFECT_DRAG_TYPE, effectsController } from '../effects/effects-controller'
 import { PLAYHEAD_THROTTLE, STATE_AND_PLAYHEAD, useObservable } from '../state/observable'
 import { projectController } from '../state/project-controller'
 import { workspaceController } from '../state/workspace'
@@ -45,10 +46,14 @@ import { tempoGrid } from '@engine/audio/tempo-map'
  * song plays them (nothing repeats). Click an empty cube to make one, a cube to select it;
  * Backspace deletes; double-click opens the cube window (how far it pushes each linked value).
  * A channel's light, nudge and strength sit at its left; double-click its name for its window
- * (name and linked effects, decision 129), or click it, then R, to link values.
+ * (name and linked effects, decision 129), or click it, then R, to link values. Drop an effect
+ * from Add Effects on a channel and each cube sets it off (M19, decision 140).
  */
 
 const dispatch = (command: Parameters<typeof projectController.dispatch>[0]) => projectController.dispatch(command)
+
+/** Whether a drag is something a channel takes (M19): a beat effect, or any effect. */
+const takesEffect = (event: DragEvent) => event.dataTransfer.types.includes(BEAT_DRAG_TYPE) || event.dataTransfer.types.includes(EFFECT_DRAG_TYPE)
 
 function gridOf(sequence: Sequence) {
   return tempoGrid(sequence) ?? DEFAULT_GRID
@@ -64,6 +69,9 @@ export function ChannelRackWindow() {
   useObservable(modulationController)
   useObservable(rackUi)
   useObservable(detector)
+  useObservable(effectsController)
+  // The channel an effect is being dragged over (M19).
+  const [dropRow, setDropRow] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuEntry[] } | null>(null)
   const [prompt, setPrompt] = useState<PromptRequest | null>(null)
   const [editingBars, setEditingBars] = useState<string | null>(null)
@@ -457,7 +465,28 @@ export function ChannelRackWindow() {
             const cubes = cubesOf(shown, row.id)
             const links = linkCount(row)
             return (
-              <div key={row.id} className={`rack-row ${row.enabled ? '' : 'off'}`}>
+              <div
+                key={row.id}
+                data-row={row.id}
+                className={`rack-row ${row.enabled ? '' : 'off'} ${effectsController.draggingToRack ? 'can-drop' : ''} ${dropRow === row.id ? 'drop' : ''}`}
+                onDragOver={(e) => {
+                  if (!takesEffect(e)) return
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'copy'
+                  if (dropRow !== row.id) setDropRow(row.id)
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropRow((r) => (r === row.id ? null : r))
+                }}
+                onDrop={(e) => {
+                  setDropRow(null)
+                  if (!takesEffect(e)) return
+                  e.preventDefault()
+                  effectsController.setDraggingToRack(false)
+                  const beat = effectsController.droppedBeat(e.dataTransfer)
+                  if (beat) effectsController.putOnChannel(row.id, beat)
+                }}
+              >
                 {/* The channel's controls stay put while its cubes scroll sideways. */}
                 <div className="rack-row-head">
                 <button className={`rack-light ${row.enabled ? 'on' : ''}`} title={row.enabled ? 'Turn this channel off (its cubes are kept)' : 'Turn this channel on'} aria-pressed={row.enabled} onClick={() => dispatch(setRackRow(row.id, { enabled: !row.enabled }))} />

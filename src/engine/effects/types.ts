@@ -144,6 +144,15 @@ export interface ChannelParam extends ParamBase {
 
 export type ParamSpec = NumberParam | AngleParam | ChoiceParam | ToggleParam | PointParam | CurveParam | StepsParam | GradientParam | LutParam | TrackParam | ChannelParam
 
+/** A built-in preset for one effect: what differs from its defaults. */
+export interface EffectPresetSpec {
+  id: string
+  name: string
+  description: string
+  params: Record<string, ParamValue>
+  blendMode?: BlendMode
+}
+
 export interface EffectManifest {
   id: string
   name: string
@@ -201,6 +210,15 @@ export interface EffectManifest {
    * 129). Without it, the first number that can be modulated.
    */
   mainParam?: string
+  /**
+   * How the effect behaves dropped on a Channel Rack channel (M19, decision 140): the values each
+   * hit moves and how far (the main one first), and the settings it rests at between hits (ones
+   * that leave the picture as it is, or nearly). Without it, the main value moves half its travel from its default, or,
+   * with no value that can move, Mix goes from 0 to 100%.
+   */
+  onBeat?: { moves: ReadonlyArray<{ param: string; amount: number }>; rest: Record<string, ParamValue> }
+  /** Starting points shown in Effect Controls' preset menu (M19): settings that differ from the defaults. */
+  presets?: readonly EffectPresetSpec[]
   /**
    * A baked effect (M15: Datamosh Bake). Its span is rendered, encoded and broken in the
    * background (bake-plan.ts), and the effect then shows the bake's frames: its shader reads them

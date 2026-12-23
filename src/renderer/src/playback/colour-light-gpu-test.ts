@@ -1,5 +1,6 @@
 import type { ParamValue } from '@engine/effects/types'
 import { BASIC_DEFAULTS, basicCorrectionReference, type BasicCorrectionParams } from '../../../effects/basic-correction/reference'
+import { blurReference } from '../../../effects/blur/reference'
 import { curvesReference } from '../../../effects/curves/reference'
 import { levelsReference } from '../../../effects/levels/reference'
 import { mosaicReference, type RefImage } from '../../../effects/mosaic/reference'
@@ -11,7 +12,7 @@ import { Compositor, type CompositeStep, type GpuEffect } from './compositor'
 /**
  * M10's effects on the GPU against their CPU references (src/effects/<id>/reference.ts):
  * Basic Correction, Curves and Levels on 16 known colours, Mosaic on a 480 × 270 image of
- * known pixels (small and big cells, centre pixels, soft edges, off), then each effect's
+ * known pixels (small and big cells, centre pixels, soft edges, off), Blur on the same (M19), then each effect's
  * time on a 4K frame.
  */
 
@@ -179,6 +180,30 @@ export async function runColourLightGpuTest() {
   await mosaicCheck('mosaic 100% aspect 4 (one cell)', { cellSize: 100, aspect: 4 })
   await mosaicCheck('mosaic off under a pixel', { cellSize: 0.2 })
   await mosaicCheck('mosaic 10% at 40% mix', { cellSize: 10 }, 0.004, 0.4)
+  // Blur (M19): the same known picture, at sizes either side of each reduction, both ways and one.
+  const blurCheck = async (name: string, params: Record<string, ParamValue>, limit = 0.004, mix = 1) => {
+    const read = await readAll(device, compositor.render([clip(noise, MW, MH, [fx('blur', params, mix)])], 1))
+    const expected = blurReference(ref, { amount: 10, direction: 'both', ...params })
+    let error = 0
+    let where = ''
+    for (const [x, y] of points) {
+      const got = read(x, y)
+      const want = expected(x, y)
+      const src = Array.from(rgba.slice((y * MW + x) * 4, (y * MW + x) * 4 + 3))
+      const e = Math.max(...[0, 1, 2].map((k) => Math.abs(got[k]! - (src[k]! + (want[k]! - src[k]!) * mix))))
+      if (e > error) (error = e), (where = `(${x}, ${y}): got ${got.slice(0, 3).map((v) => v.toFixed(3))}, expected ${want.slice(0, 3).map((v) => v.toFixed(3))}`)
+    }
+    checks.push({ name, error: Math.round(error * 10000) / 10000, limit, where })
+  }
+  await blurCheck('blur 2% (full size)', { amount: 2 })
+  await blurCheck('blur 11.8% (just under half size)', { amount: 11.8 })
+  await blurCheck('blur 11.9% (just over)', { amount: 11.9 })
+  await blurCheck('blur 45%', { amount: 45 })
+  await blurCheck('blur 100%', { amount: 100 })
+  await blurCheck('blur 60% horizontal', { amount: 60, direction: 'horizontal' })
+  await blurCheck('blur 60% vertical', { amount: 60, direction: 'vertical' })
+  await blurCheck('blur off at 0', { amount: 0 })
+  await blurCheck('blur 30% at 40% mix', { amount: 30 }, 0.004, 0.4)
   noise.destroy()
 
   // ---- Speed: each effect alone on a 4K frame (the GPU's time, 20 frames each).
@@ -201,7 +226,11 @@ export async function runColourLightGpuTest() {
     ['mosaic 1%', [fx('mosaic', { cellSize: 1 })]],
     ['mosaic 5%', [fx('mosaic', { cellSize: 5 })]],
     ['mosaic 20% softness 50%', [fx('mosaic', { cellSize: 20, softness: 50 })]],
-    ['mosaic 100% aspect 4 (one cell)', [fx('mosaic', { cellSize: 100, aspect: 4 })]]
+    ['mosaic 100% aspect 4 (one cell)', [fx('mosaic', { cellSize: 100, aspect: 4 })]],
+    ['blur 2%', [fx('blur', { amount: 2 })]],
+    ['blur 10%', [fx('blur', { amount: 10 })]],
+    ['blur 100%', [fx('blur', { amount: 100 })]],
+    ['blur 60% horizontal', [fx('blur', { amount: 60, direction: 'horizontal' })]]
   ]
   for (const [name, effects] of speedCases) {
     compositor.render([clip(frame4k, 3840, 2160, effects)], 1)

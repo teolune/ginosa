@@ -46,6 +46,16 @@ const datamosh: EffectManifest = {
   colourSpace: 'display',
   time: 'stateful',
   readsClock: true,
+  // Leak at 100% shows the real picture, so there's no mosh between hits; a hit shuts it (and past shut, so it
+  // stays shut for the first half of the fall), then the picture heals.
+  onBeat: { moves: [{ param: 'bloomTrigger', amount: 100 }, { param: 'leak', amount: -300 }], rest: { bloomFrames: 8, leak: 100 } },
+  presets: [
+    { id: 'freeze-drift', name: 'Freeze & Drift', description: 'The picture freezes at the start (and at each cut beneath an adjustment layer), then the footage’s own motion slowly pushes and melts its blocks.', params: { speed: 40, momentum: 85, leak: 0, rounding: 'half' } },
+    { id: 'codec', name: 'Codec Mosh', description: 'Closest to a real codec mosh (an MPEG-4 file with a keyframe removed): the footage’s motion and its frame-to-frame corrections land on the old picture, blocks the motion can’t explain break through, and it heals over a second or two. On an adjustment layer over a cut, Reset on Cuts is off.', params: { residual: 100, intra: 20, rounding: 'half', onCuts: false } },
+    { id: 'transition-melt', name: 'Transition Melt', description: 'For an adjustment layer over your cuts: the next shot’s motion smears the last shot’s picture, which melts into the new shot over 50 frames.', params: { onCuts: false, melt: 50 } },
+    { id: 'fluid', name: 'Fluid', description: 'High momentum and smoothed, unrounded motion: the picture swirls like liquid.', params: { momentum: 80, smoothing: 75, rounding: 'off' } },
+    { id: 'glide', name: 'Glide', description: 'A steady push: pixels slide right, 8 px a frame at 1080p, on top of the footage’s own motion.', params: { pushX: 8 } }
+  ],
   params: [
     { id: 'strength', label: 'Strength', type: 'number', default: 100, min: 0, max: 300, unit: '%', decimals: 1, group: 'Motion', help: 'How far the motion pushes the picture: the one to link to the bass.' },
     { id: 'speed', label: 'Speed', type: 'number', default: 100, min: 0, max: 400, unit: '%', decimals: 1, group: 'Motion', help: 'The footage’s motion per frame, scaled: below 100% the picture drifts slowly.' },

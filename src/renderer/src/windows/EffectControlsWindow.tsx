@@ -18,6 +18,7 @@ import { addEffect, moveEffect, removeEffects, resetEffect, setEffectEnabled, se
 import { effectById } from '../../../effects/registry'
 import { PromptDialog, type PromptRequest } from '../app/Dialogs'
 import { EFFECT_DRAG_TYPE, PRESET_DRAG_TYPE, STACK_DRAG_TYPE, effectsController } from '../effects/effects-controller'
+import { PresetBar } from '../effects/PresetBar'
 import { MAX_VOLUME_DB, MIN_VOLUME_DB, resetMotion, setClipProperties, type ClipPropertyChanges } from '@engine/timeline/edits'
 import { MAX_SPEED_PERCENT, clampValue, keyframesOf, linksOf, modulatable, modulatedValueAt, propertySpec, speedKeyframeProblem, valueAt, type PropertyRef } from '@engine/keyframes/properties'
 import { addLink, removeLinks, updateLink, updateModulator } from '@engine/timeline/modulation-edits'
@@ -858,6 +859,7 @@ function EffectBlockView({ clip, effect, index, locked, selected, onDropAt }: Ef
           {!manifest && <p className="muted small">This effect isn’t in this version of ginosa, so the picture passes through it unchanged. It’s kept in the project.</p>}
           {manifest && (
             <>
+              <PresetBar clip={clip} effect={effect} manifest={manifest} locked={locked} />
               {manifest.bake && <BakeStatus clip={clip} effect={effect} />}
               <PropertyRow clip={clip} effectId={effect.id} param="mix" label="Mix" locked={locked}>
                 {(value, onChange) => <ScrubNumber label="Mix" value={Number(value)} min={0} max={100} step={0.5} unit="%" onChange={onChange} disabled={locked} />}
@@ -881,10 +883,11 @@ function EffectBlockView({ clip, effect, index, locked, selected, onDropAt }: Ef
   )
 }
 
-/** A clip's (or adjustment layer's) effects, top to bottom, with drop targets for the Effects Library. */
+/** A clip's (or adjustment layer's) effects, top to bottom, with drop targets for the effects menu. */
 function EffectStack({ clip, locked, selectedClipIds }: { clip: Clip; locked: boolean; selectedClipIds: string[] }) {
   useObservable(effectsController)
   const [prompt, setPrompt] = useState<PromptRequest | null>(null)
+  useEffect(() => void effectsController.loadPresets(), [])
   useEffect(() => {
     // Selection belongs to the clip shown; switching clips clears it.
     effectsController.select([], 'replace')
@@ -943,7 +946,7 @@ function EffectStack({ clip, locked, selectedClipIds }: { clip: Clip; locked: bo
         const when = live ? timelineController.playhead : clipTime(clip).inside ? 'over' : 'off'
         return <EffectBlock key={effect.id} clip={clip} effect={effect} index={index} locked={locked} selected={effectsController.selected.has(effect.id)} when={when} grid={projectController.project?.sequence.beatGrid ?? null} masks={projectController.project?.sequence.masks} rack={projectController.project?.sequence.rack} onDropAt={stableDropAt} />
       })}
-      {clip.effects.length === 0 && <p className="muted small fx-drop-hint">Drag an effect here from the Effects Library (⌥9), or onto the clip in the timeline.</p>}
+      {clip.effects.length === 0 && <p className="muted small fx-drop-hint">Drag an effect here from Add Effects (⌥9), or onto the clip in the timeline.</p>}
       <PromptDialog request={prompt} />
     </div>
   )

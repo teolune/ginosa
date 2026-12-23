@@ -10,6 +10,13 @@ const invert: EffectManifest = {
   version: 1,
   colourSpace: 'display',
   time: 'per-frame',
+  onBeat: { moves: [{ param: 'amount', amount: 100 }], rest: { amount: 0 } },
+  presets: [
+    { id: 'negative-light', name: 'Dark to Light', description: 'Swaps light and dark but keeps the colours.', params: { channel: 'luminance' } },
+    { id: 'hue-flip', name: 'Hue Flip', description: 'Every colour becomes its opposite; light and dark stay.', params: { channel: 'hue' } },
+    { id: 'red', name: 'Red Only', description: 'Inverts just the red channel.', params: { channel: 'red' } },
+    { id: 'blue', name: 'Blue Only', description: 'Inverts just the blue channel.', params: { channel: 'blue' } }
+  ],
   params: [
     { id: 'amount', label: 'Amount', type: 'number', default: 100, min: 0, max: 100, unit: '%', decimals: 1 },
     {

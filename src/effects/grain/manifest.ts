@@ -22,6 +22,14 @@ const grainEffect: EffectManifest = {
   colourSpace: 'display',
   time: 'per-frame',
   readsClock: true,
+  onBeat: { moves: [{ param: 'amount', amount: 30 }], rest: { amount: 8 } },
+  presets: [
+    { id: '35mm', name: 'Fine 35 mm', description: 'Fine, soft colour grain, strongest in the midtones, like a fine-grained 35 mm stock.', params: { amount: 12, size: 0.9, softness: 35, composite: 'film', grainType: 'colour', colourAmount: 30, redSize: 100, greenSize: 100, blueSize: 120, shadows: 60, midtones: 100, highlights: 40 } },
+    { id: '16mm', name: '16 mm', description: 'Coarser grain with more colour in it, as 16 mm film enlarged to fill a frame.', params: { amount: 22, size: 1.7, softness: 45, composite: 'film', grainType: 'colour', colourAmount: 40, redSize: 100, greenSize: 100, blueSize: 135, shadows: 70, midtones: 100, highlights: 45 } },
+    { id: 'super8', name: 'Super 8', description: 'Big, soft, colourful grain: a tiny Super 8 frame blown up.', params: { amount: 34, size: 2.8, softness: 55, composite: 'film', grainType: 'colour', colourAmount: 50, redSize: 110, greenSize: 100, blueSize: 150, shadows: 80, midtones: 100, highlights: 55 } },
+    { id: 'sensor-noise', name: 'Digital Sensor', description: 'Per-pixel colour noise that’s strongest in the shadows, like a phone or camera at high ISO.', params: { amount: 18, size: 0.7, softness: 15, composite: 'digital', grainType: 'colour', colourAmount: 85, redSize: 100, greenSize: 100, blueSize: 100, shadows: 100, midtones: 60, highlights: 25 } },
+    { id: 'heavy-noise', name: 'Heavy Noise', description: 'Strong grey noise laid over the picture in Overlay, everywhere from shadows to highlights.', params: { amount: 60, size: 1.4, softness: 30, composite: 'layer', grainType: 'mono', shadows: 100, midtones: 100, highlights: 100 }, blendMode: 'overlay' }
+  ],
   params: [
     { id: 'amount', label: 'Amount', type: 'number', default: 15, min: 0, max: 100, unit: '%', decimals: 1, group: 'Grain', help: 'How strong the grain is. In Film, 100% moves the light by about a stop either way.' },
     { id: 'size', label: 'Size', type: 'number', default: 1.2, min: 0.5, max: 8, decimals: 2, group: 'Grain', help: 'Grain size in pixels of a 1080-line picture. It scales with the picture, so it looks the same at any resolution or playback quality.' },

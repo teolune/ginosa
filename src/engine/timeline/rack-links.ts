@@ -3,7 +3,7 @@ import type { EffectManifest } from '../effects/types'
 import { clipProperties, modulatable, propertySpec, type PropertyRef } from '../keyframes/properties'
 import type { ModLink } from '../modulation/types'
 import { CommandError } from '../project/commands'
-import { createTrack, defaultId, type Clip, type IdFactory, type Sequence } from '../project/model'
+import { createTrack, defaultId, type Clip, type IdFactory, type RackRow, type Sequence } from '../project/model'
 import { secondsToTicks, type Ticks } from '../time'
 import { adjustmentLayerClip, effectImageSize, newEffectInstance } from './effect-edits'
 import { timelineCommand, type TimelineCommand } from './edits'
@@ -72,11 +72,11 @@ export function mainParam(manifest: EffectManifest): string | null {
   return first?.id ?? null
 }
 
-function channelModulator(sequence: Sequence, rowId: string): { name: string; modulatorId: string } {
+export function channelModulator(sequence: Sequence, rowId: string): { name: string; modulatorId: string; row: RackRow } {
   const row = sequence.rack.rows.find((r) => r.id === rowId)
   if (!row) throw new CommandError('That Channel Rack channel is gone')
   if (!row.modulatorId || !sequence.modulators.some((m) => m.id === row.modulatorId)) throw new CommandError(`${row.name} has no modulator to link values to`)
-  return { name: row.name, modulatorId: row.modulatorId }
+  return { name: row.name, modulatorId: row.modulatorId, row }
 }
 
 /** Links a value already on a clip to the channel ("Link a value…" in its window). */
@@ -124,6 +124,34 @@ export interface ChannelEffectRequest {
 /** With nothing on the timeline yet, the new layer covers this long. */
 const EMPTY_SONG_SECONDS = 10
 
+/** Where the whole song ends (`except`: a layer not to count), in whole frames; with nothing there yet, 10 s. */
+export function wholeSongEnd(sequence: Sequence, except: string | null = null): Ticks {
+  const frame = frameTicks(sequence)
+  const rest = except === null ? sequence : { ...sequence, clips: sequence.clips.filter((c) => c.id !== except) }
+  return toFrame(sequenceEnd(rest), frame) || toFrame(secondsToTicks(EMPTY_SONG_SECONDS), frame)
+}
+
+/**
+ * A new adjustment layer over the whole song (inside a command): on the first video track free
+ * above everything there, else a new one.
+ */
+export function wholeSongLayer(sequence: Sequence, name: string, newId: IdFactory): Clip {
+  const end = wholeSongEnd(sequence)
+  const video = sequence.tracks.filter((t) => t.kind === 'video')
+  const busy = (id: string) => sequence.clips.some((c) => c.trackId === id && c.start < end && clipEnd(c) > 0)
+  const topUsed = video.reduce((top, t, i) => (busy(t.id) ? i : top), -1)
+  let track = video.slice(topUsed + 1).find((t) => !t.locked)
+  if (!track) {
+    if (video.length >= 99) throw new CommandError('A sequence can have at most 99 tracks of each kind')
+    track = createTrack('video', video.length, newId)
+    sequence.tracks.push(track)
+  }
+  const layer = adjustmentLayerClip(sequence, track.id, 0, end, newId())
+  layer.name = name
+  sequence.clips.push(layer)
+  return sequence.clips[sequence.clips.length - 1]!
+}
+
 /**
  * "New effect…" in a channel's window: the effect goes on the given clips (or a new adjustment
  * layer over the whole song, on the first video track free above everything there, else a new
@@ -141,21 +169,7 @@ export function addChannelEffect(request: ChannelEffectRequest, newId: IdFactory
     if (!param) throw new CommandError(`${manifest.name} has no value a channel can move`)
     let clips = [...new Set(request.clipIds)].map((id) => findClip(sequence, id)).filter((c) => c.kind === 'video')
     if (clips.length === 0) {
-      const frame = frameTicks(sequence)
-      const end = Math.max(toFrame(sequenceEnd(sequence), frame), toFrame(secondsToTicks(EMPTY_SONG_SECONDS), frame))
-      const video = sequence.tracks.filter((t) => t.kind === 'video')
-      const busy = (id: string) => sequence.clips.some((c) => c.trackId === id && c.start < end && clipEnd(c) > 0)
-      const topUsed = video.reduce((top, t, i) => (busy(t.id) ? i : top), -1)
-      let track = video.slice(topUsed + 1).find((t) => !t.locked)
-      if (!track) {
-        if (video.length >= 99) throw new CommandError('A sequence can have at most 99 tracks of each kind')
-        track = createTrack('video', video.length, newId)
-        sequence.tracks.push(track)
-      }
-      const layer = adjustmentLayerClip(sequence, track.id, 0, end, newId())
-      layer.name = `${name}: ${manifest.name}`
-      sequence.clips.push(layer)
-      clips = [sequence.clips[sequence.clips.length - 1]!]
+      clips = [wholeSongLayer(sequence, `${name}: ${manifest.name}`, newId)]
     }
     for (const clip of clips) {
       assertUnlocked(findTrack(sequence, clip.trackId))

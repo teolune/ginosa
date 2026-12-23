@@ -374,6 +374,11 @@ export interface GinosaBridge {
     read(): Promise<unknown>
     write(data: unknown): Promise<void>
   }
+  /** The effects menu (M19), shared by every project: favourites and your own beat effects. */
+  effectsMenu: {
+    read(): Promise<unknown>
+    write(data: unknown): Promise<void>
+  }
   /** The gradient library (M13), shared by every project; .grd files in and out. */
   gradients: {
     read(): Promise<unknown>

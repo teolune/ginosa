@@ -16,6 +16,7 @@ const lookLut: EffectManifest = {
   version: 1,
   colourSpace: 'display',
   time: 'per-frame',
+  onBeat: { moves: [{ param: 'strength', amount: 100 }], rest: { strength: 0 } },
   params: [
     { id: 'lut', label: 'LUT', type: 'lut', default: '', help: 'A .cube file (3D or 1D). Choosing one copies it into the project’s luts folder.' },
     { id: 'strength', label: 'Strength', type: 'number', default: 100, min: 0, max: 200, unit: '%', decimals: 1, help: '100% is the LUT as made; less fades it towards the original, more pushes it further.' }

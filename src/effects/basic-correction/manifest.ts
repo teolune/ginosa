@@ -18,6 +18,15 @@ const basicCorrection: EffectManifest = {
   colourSpace: 'linear',
   time: 'per-frame',
   mainParam: 'exposure',
+  onBeat: { moves: [{ param: 'exposure', amount: 2 }], rest: {} },
+  presets: [
+    { id: 'warm', name: 'Warm', description: 'Golden-hour white balance with a little contrast.', params: { temperature: 28, tint: 4, contrast: 8, vibrance: 12 } },
+    { id: 'cool', name: 'Cool', description: 'Moonlit: cooler, a touch darker, less colour.', params: { temperature: -30, exposure: -0.25, saturation: 88 } },
+    { id: 'punchy', name: 'Punchy', description: 'More contrast and colour, with the shadows held open.', params: { contrast: 28, shadows: 10, vibrance: 35 } },
+    { id: 'faded', name: 'Faded', description: 'Lifted blacks and softer colour, like an old print.', params: { contrast: -12, blacks: 32, highlights: -15, saturation: 78 } },
+    { id: 'black-white', name: 'Black & White', description: 'No colour, with extra contrast.', params: { saturation: 0, contrast: 18 } },
+    { id: 'blown-out', name: 'Blown Out', description: 'Overexposed: bright skin and clipped whites.', params: { exposure: 1.2, whites: 30, contrast: 10 } }
+  ],
   params: [
     { id: 'temperature', label: 'Temperature', type: 'number', default: 0, min: -100, max: 100, decimals: 1, group: 'White Balance', help: 'Warmer (+) or cooler (−), along the colour of real light: +100 is a full orange (CTO) gel, about 3,500 K; −100 a full blue (CTB) gel. Brightness stays the same.' },
     { id: 'tint', label: 'Tint', type: 'number', default: 0, min: -100, max: 100, decimals: 1, group: 'White Balance', help: 'Towards magenta (+) or green (−): ±100 is one stop of green, a full minus-green or plus-green gel. Brightness stays the same.' },

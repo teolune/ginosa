@@ -17,6 +17,11 @@ const posterizeTime: EffectManifest = {
   colourSpace: 'display',
   time: 'per-frame',
   holdsTime: true,
+  presets: [
+    { id: 'stop-motion', name: 'Stop Motion', description: '12 pictures a second, off the beat grid.', params: { timing: 'free', fps: 12 } },
+    { id: 'choppy', name: 'Choppy', description: '6 pictures a second.', params: { timing: 'free', fps: 6 } },
+    { id: 'slideshow', name: 'Slideshow', description: '2 pictures a second.', params: { timing: 'free', fps: 2 } }
+  ],
   params: [
     {
       id: 'timing',

@@ -530,16 +530,75 @@ h3 { margin: 12px 0 4px; font-size: 12px; }
 .export-done { margin-top: 10px; }
 
 /* ---- M6: effects ---- */
-.effects-library { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 8px; box-sizing: border-box; }
-.library-list { flex: 1; overflow: auto; }
-.library-group-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 2px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.library-items { padding-left: 16px; }
-.library-item { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 5px; cursor: grab; user-select: none; }
-.library-item:hover { background: var(--panel-raised); }
-.library-badge { font-size: 9.5px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: var(--accent-mid); color: #fff; }
-.library-badge.preset { background: #3a7f5f; }
-.library-badge.builtin { background: #8a6a1f; }
-.library-empty, .library-hint { margin: 4px 6px; }
+/* The effects menu (M19, decision 140): categories as tiles at the left, their effects at the right. */
+.fx-menu { display: flex; flex-direction: column; height: 100%; min-height: 0; background: #0b090f; }
+.fx-menu-search { padding: 8px; }
+.fx-menu-search .input { width: 100%; }
+.fx-menu-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(96px, 42%) minmax(0, 1fr); border-top: 1px solid var(--border); }
+.fx-tiles { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; background: #000; border-right: 1px solid var(--border); }
+.fx-tile {
+  position: relative; flex: 1 0 46px; max-height: 96px; display: flex; align-items: center; gap: 6px; padding: 0 10px 0 14px; border: 0; background-size: cover; background-position: center;
+  color: #d9d1e6; text-align: left; cursor: pointer; isolation: isolate; overflow: hidden;
+}
+.fx-tile::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(9, 6, 14, 0.62), rgba(9, 6, 14, 0.18)); transition: opacity 0.14s; }
+.fx-tile::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); opacity: 0; }
+.fx-tile:hover::before { opacity: 0.6; }
+.fx-tile.on { color: #fff; }
+.fx-tile.on::before { opacity: 0.35; }
+.fx-tile.on::after { opacity: 1; }
+.fx-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fx-tile-name { flex: 1; min-width: 0; font-size: 10.5px; font-weight: 600; letter-spacing: 0.17em; line-height: 1.35; text-transform: uppercase; text-shadow: 0 1px 5px rgba(0, 0, 0, 0.85); }
+.fx-tile-chevron { font-size: 9px; opacity: 0.55; }
+.fx-tile.on .fx-tile-chevron { opacity: 1; color: var(--accent); }
+.fx-list { overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.fx-item {
+  flex: none; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px 0 4px; border: 1px solid #221c2c; border-radius: 6px; background: #15111c; color: #cfc6de;
+  font: inherit; text-align: left; cursor: grab;
+}
+.fx-item:hover { border-color: #54486a; background: #1e1829; color: #fff; }
+.fx-item:active { cursor: grabbing; }
+.fx-item-name { flex: 1; min-width: 0; font-size: 10.5px; font-weight: 500; letter-spacing: 0.13em; line-height: 1.35; text-transform: uppercase; }
+.fx-item-note { flex: none; font-size: 10px; color: var(--text-muted); }
+.fx-star { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; color: #5d5270; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+button.fx-star:hover { color: #f2d59a; }
+.fx-star.on { color: #f2c879; }
+.fx-new { justify-content: flex-start; border-style: dashed; border-color: #4a3d63; background: none; color: var(--accent); cursor: pointer; }
+.fx-new .fx-star { color: inherit; font-size: 13px; }
+.fx-new .fx-item-name { text-align: left; }
+.fx-new:hover { border-color: var(--accent); background: var(--accent-soft); }
+.fx-list-empty { margin: 10px 6px; }
+.fx-menu-foot { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 10px; border-top: 1px solid var(--border); background: var(--panel); }
+.fx-menu-foot > span { flex: 1; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* Make your own (M19). */
+.beat-editor { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
+.beat-editor-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 9px; }
+.beat-editor-title { margin: 0; font-size: 10.5px; font-weight: 600; letter-spacing: 0.17em; text-transform: uppercase; color: var(--accent); }
+.beat-field { display: grid; gap: 3px; }
+.beat-field .input { width: 100%; }
+.beat-moves-label { margin-bottom: -4px; }
+.beat-move { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 7px; background: #100d15; }
+.beat-move-head { display: flex; align-items: center; gap: 6px; }
+.beat-move-head select { min-width: 0; max-width: 100%; }
+.beat-move-slide { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1px 6px; }
+.beat-move-slide input[type='range'] { grid-column: 1 / -1; width: 100%; margin: 2px 0; accent-color: var(--accent); }
+.beat-percent { color: var(--accent); font-weight: 600; }
+.beat-up { text-align: right; }
+.beat-move-values { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.beat-rest { width: 62px; }
+.beat-goes b { color: var(--accent); font-weight: 600; }
+.beat-add { align-self: flex-start; }
+.beat-editor-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
+.beat-problem { flex: 1 1 100%; }
+/* An effect's presets, at the top of its block in Effect Controls (M19). */
+.fx-preset-bar { display: flex; align-items: stretch; height: 26px; margin: 2px 0 5px; border: 1px solid var(--border-strong); border-radius: 6px; background: #0f0c14; overflow: hidden; }
+.fx-preset-bar > button { border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.fx-preset-bar > button:hover:not(:disabled) { background: var(--accent-soft); }
+.fx-preset-bar > button:disabled { opacity: 0.4; cursor: default; }
+.fx-preset-step { width: 26px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: var(--text-muted); }
+.fx-preset-name { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; border-inline: 1px solid var(--border) !important; }
+.fx-preset-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-preset-name .custom { color: var(--text-muted); font-style: italic; }
+.fx-preset-name .icon { font-size: 9px; color: var(--text-muted); }
 .fx-stack { margin-top: 6px; }
 .fx-stack-head { display: flex; align-items: center; gap: 6px; padding: 6px 4px; border-top: 1px solid var(--border); }
 .fx-effect.selected > .fx-section-head { background: var(--accent-soft); }
@@ -703,6 +762,11 @@ h3 { margin: 12px 0 4px; font-size: 12px; }
   padding-left: 12px; background: #121016; box-shadow: 8px 0 8px -6px rgba(0, 0, 0, 0.7);
 }
 .rack-row.off .rack-name, .rack-row.off .rack-cube.on { opacity: 0.4; }
+/* Dragging an effect from Add Effects (M19): every channel can take it, the one under the pointer lights up. */
+.rack-row.can-drop .rack-name { border-style: dashed; border-color: var(--accent-mid); }
+.rack-row.drop { border-radius: 7px; outline: 2px solid var(--accent); outline-offset: 1px; background: var(--accent-soft); }
+.rack-row.drop .rack-row-head { background: #221a30; }
+.rack-row.drop .rack-name { border-style: solid; border-color: var(--accent); background: var(--accent-deep); }
 .rack-add-row { grid-template-columns: auto 1fr; gap: 12px; padding: 8px 12px 10px; width: auto; border-top: 1px solid var(--border); background: #121016; }
 .rack-where { justify-self: end; }
 .rack-light { width: 12px; height: 12px; border-radius: 6px; border: 1px solid var(--border-strong); background: #241f2d; padding: 0; cursor: pointer; }

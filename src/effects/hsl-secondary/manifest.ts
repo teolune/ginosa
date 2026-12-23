@@ -22,6 +22,7 @@ const hslSecondary: EffectManifest = {
   colourSpace: 'linear',
   time: 'per-frame',
   mainParam: 'saturation',
+  onBeat: { moves: [{ param: 'saturation', amount: 80 }], rest: {} },
   params: [
     { id: 'hueOn', label: 'Hue', type: 'toggle', default: true, group: 'Key', help: 'Key on hue. Greys have no hue, so with this on they stay out.' },
     { id: 'hueCentre', label: 'Hue Centre', type: 'angle', default: 30, group: 'Key', help: 'The hue to pick (OKLab hue: reds about 30°, yellows 100°, greens 140°, cyans 195°, blues 265°, magentas 330°).', showIf: { param: 'hueOn', is: ['true'] } },

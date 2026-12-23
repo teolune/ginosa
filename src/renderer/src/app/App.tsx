@@ -22,6 +22,7 @@ import { modulationUi } from '../audio/modulation-ui'
 import { keyframeController } from '../keyframes/keyframe-controller'
 import { addEffect, setEffectValues } from '@engine/timeline/effect-edits'
 import { applyBuiltinPreset } from '@engine/timeline/builtin-presets'
+import { beatEffectsTest, effectsMenuTest } from '../effects/effects-menu-test'
 import { runEffectGpuTest } from '../playback/effect-gpu-test'
 import { runMaskGpuTest } from '../playback/mask-gpu-test'
 import { runMatteGpuTest } from '../playback/matte-gpu-test'
@@ -755,6 +756,25 @@ async function runSnapshotScenario(scenario: string): Promise<void> {
       await window.ginosa.snapshot.report(await aiMatteRealTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
       timelineController.zoomToFit()
       await wait(1500)
+      break
+    }
+    case 'effectsmenu':
+    case 'effectsmenuedit':
+    case 'effectsmenupresets': {
+      // M19: the effects menu used by hand (drags onto channels, make your own, presets, stars), left three ways for the pictures.
+      await mediaController.importPaths((await window.ginosa.snapshot.testMedia()).filter((f) => /patches_rec709\.mov$/.test(f)), null)
+      await wait(1500)
+      const finish = scenario === 'effectsmenu' ? 'beat' : scenario === 'effectsmenuedit' ? 'editor' : 'presets'
+      await window.ginosa.snapshot.report(await effectsMenuTest(finish).catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
+      timelineController.zoomToFit()
+      await wait(600)
+      break
+    }
+    case 'beateffects': {
+      // M19: each beat effect exported on a kick, against the same shot without it.
+      await mediaController.importPaths((await window.ginosa.snapshot.testMedia()).filter((f) => /testsrc_1080p24_h264\.mp4$/.test(f)), null)
+      await wait(1500)
+      await window.ginosa.snapshot.report(await beatEffectsTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
       break
     }
     case 'mattegpu': {

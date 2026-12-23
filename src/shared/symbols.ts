@@ -58,7 +58,11 @@ export const SYMBOLS = {
   portrait: 'rectangle.portrait',
   gear: 'gearshape',
   folderOpen: 'folder',
-  upFolder: 'arrow.turn.left.up'
+  upFolder: 'arrow.turn.left.up',
+  star: 'star',
+  starOn: 'star.fill',
+  plus: 'plus',
+  chevronLeft: 'chevron.left'
 } as const
 
 export type SymbolName = keyof typeof SYMBOLS
