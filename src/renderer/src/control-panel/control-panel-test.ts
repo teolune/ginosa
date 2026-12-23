@@ -123,6 +123,20 @@ export async function controlPanelTest(testMediaFolder: string): Promise<Record<
   await wait(200)
   check(document.querySelector('.media-panel') !== null, 'Open Import Folder did not bring the media column back')
 
+  // The bar's window buttons: Modulation opens and closes its window; full screen is the last one.
+  const barButton = (label: string) => document.querySelector<HTMLButtonElement>(`.control-panel .cp-button[aria-label="${label}"]`)
+  const barLabels = [...document.querySelectorAll('.control-panel .cp-button')].map((b) => b.getAttribute('aria-label'))
+  check(barLabels.at(-1) === 'Full-screen preview', `the last button on the bar is ${barLabels.at(-1)}, not full screen`)
+  if (workspaceController.isOpen('modulation')) workspaceController.toggle('modulation')
+  await wait(150)
+  barButton('Modulation')?.click()
+  await wait(250)
+  check(workspaceController.isOpen('modulation') && barButton('Modulation')?.classList.contains('on') === true, 'the Modulation button did not open its window and light up')
+  barButton('Modulation')?.click()
+  await wait(150)
+  check(!workspaceController.isOpen('modulation'), 'the Modulation button did not close its window')
+  check(barButton('Modulation')?.querySelector('.icon') !== null, 'macOS has no symbol for the Modulation button (it shows text)')
+
   // 7. The folder browser lists the test media folder (read only).
   const listing = await window.ginosa.media.listFolder(testMediaFolder)
   const kinds = new Set(listing.entries.map((e) => e.kind))

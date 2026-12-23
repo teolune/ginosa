@@ -35,7 +35,7 @@ npm start
 
 - [ ] With a project open: the **Control Panel** across the top; media on the left; the preview in the middle; the timeline under both; **Effect Controls | Add Effects** on the right at full height. Panels are rounded, with gaps you can drag to resize.
 - [ ] Your saved layout moved over: History is closed (Window › History brings it back as a tab) and floating windows stayed where they were.
-- [ ] **Frames** (the last Control Panel button): **Auto** (the default) picks the layout from the sequence's shape; **Landscape** and **Portrait (mobile)** fix it. Make a 9:16 project, or change the sequence to 1080 × 1920 with the gear in the preview: the layout switches to portrait: media | effects, the timeline under both, a tall preview on the right with Full, the timing overlay, the gear and the timecode above it and the transport below.
+- [ ] **Frames** (the Control Panel button before full screen, the last one): **Auto** (the default) picks the layout from the sequence's shape; **Landscape** and **Portrait (mobile)** fix it. Make a 9:16 project, or change the sequence to 1080 × 1920 with the gear in the preview: the layout switches to portrait: media | effects, the timeline under both, a tall preview on the right with Full, the timing overlay, the gear and the timecode above it and the transport below.
 - [ ] Drag the gap left of the tall preview to make it wider or narrower.
 
 ## Control Panel
@@ -45,7 +45,7 @@ npm start
 - [ ] **Up / down arrows**: double or halve the tempo (undoable).
 - [ ] **Transport**: back to start; **Play/Pause** (Pause stays where it is); **Stop** goes back to where Play started, and pressed again goes to the start; skip to end. Space is still Play/Pause.
 - [ ] **New Adjustment Layer**: 5 seconds at the playhead, above the clips there.
-- [ ] **Channel Rack** opens and closes its window (it floats, as you chose). **Import folder** opens and closes the media column. **Full-screen preview** fills the screen with the preview; Esc leaves.
+- [ ] **Channel Rack** opens and closes its window (it floats, as you chose), and so does **Modulation**, the wave beside it. **Import folder** opens and closes the media column. **Full-screen preview** fills the screen with the preview; Esc leaves.
 - [ ] **Metronome**: clicks on every beat while playing, higher on each bar's first beat. It needs a tempo.
 - [ ] The playhead's timecode and bar.beat are on the right.
 - [ ] **Automate BPM** (the small wave) and **New automation clip** are greyed out: they arrive with automation clips (next phase). Hover them to see.

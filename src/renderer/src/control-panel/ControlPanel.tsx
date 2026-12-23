@@ -53,6 +53,7 @@ export function ControlPanel() {
   const detecting = songTempo.busy || pendingStatus === 'queued' || pendingStatus === 'mixing' || pendingStatus === 'analysing'
   const layout = workspaceController.layout
   const rackOpen = workspaceController.isOpen('channel-rack')
+  const modulationOpen = workspaceController.isOpen('modulation')
   const multicamOpen = workspaceController.isOpen('multicam')
   const playing = player.playing
 
@@ -122,14 +123,14 @@ export function ControlPanel() {
         <button className={`cp-button ${rackOpen ? 'on' : ''}`} title={rackOpen ? 'Close the Channel Rack' : 'Open the Channel Rack'} aria-label="Channel Rack" onClick={() => workspaceController.toggle('channel-rack')}>
           <Icon name="channelRack" fallback="▦" />
         </button>
+        <button className={`cp-button ${modulationOpen ? 'on' : ''}`} title={modulationOpen ? 'Close Modulation' : 'Modulation: LFOs, random, tempo and audio signals that move any linked value (⌥⇧2)'} aria-label="Modulation" onClick={() => workspaceController.toggle('modulation')}>
+          <Icon name="modulation" fallback="∿" />
+        </button>
         <button className={`cp-button ${multicamOpen ? 'on' : ''}`} title={multicamOpen ? 'Close Multi-Camera' : 'Multi-Camera: your takes synced to the song, cut live with 1–9 and 0, or cut automatically from your favourite parts'} aria-label="Multi-Camera" onClick={() => multicamUi.toggleWindow()}>
           <Icon name="multicam" fallback="◉" />
         </button>
         <button className={`cp-button ${layout.mediaOpen ? 'on' : ''}`} title={layout.mediaOpen ? 'Close the import folder' : 'Open the import folder'} aria-label="Import folder" onClick={() => workspaceController.toggleMedia()}>
           <Icon name="sidebarLeft" fallback="▯" />
-        </button>
-        <button className="cp-button" title="Full-screen preview (Esc to leave)" aria-label="Full-screen preview" onClick={togglePreviewFullscreen}>
-          <Icon name="fullscreen" fallback="⤢" />
         </button>
         <button
           className={`cp-button ${player.metronome ? 'on' : ''}`}
@@ -149,6 +150,9 @@ export function ControlPanel() {
           }}
         >
           <Icon name="frames" fallback="▥" />
+        </button>
+        <button className="cp-button" title="Full-screen preview (Esc to leave)" aria-label="Full-screen preview" onClick={togglePreviewFullscreen}>
+          <Icon name="fullscreen" fallback="⤢" />
         </button>
       </div>
       <span className="spacer" />

@@ -1,5 +1,10 @@
 # Changelog
 
+## Control Panel buttons (23 Dec 2026)
+
+- **Modulation** has a button on the Control Panel, a wave beside the Channel Rack: it opens and closes the Modulation window (⌥⇧2 still does too) and is lit while it's open.
+- **Full screen** is now the last button on the bar.
+
 ## Performance Mode's colours (27 Nov 2026)
 
 - **Your 11 colours** (#F2A7B8, #F3B1A2, #F5C6A5, #F1E2A5, #BFD5AE, #B6E0D2, #B7DFE7, #B7D4EF, #C1C7ED, #D1BCEC, #E0C1E5) for Performance Mode's squares. Each effect source (an adjustment layer, an effect on a clip, an automation clip) holds a colour: a new one takes the first colour free and keeps it, saved with the project, so a square stays the same colour while you play and edit. Once all 11 are taken they come round again with **I** in white at 50% in the square, then **II**, and so on. Deleting a source frees its colour for the next one made. Older projects get colours when they open.
