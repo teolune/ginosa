@@ -56,10 +56,11 @@ describe('the effects menu (M19, decision 140)', () => {
     const shown = LIBRARY_CATEGORIES.flatMap((c) => effectsIn(c.id).map((e) => e.id))
     expect([...shown].sort()).toEqual(EFFECTS.map((e) => e.id).sort())
     // No category falls through to the catch-all.
-    const known = ['Colour & Light', 'Colour', 'Time', 'Noise & Grain', 'Stylize', 'Distort']
+    const known = ['Colour & Light', 'Colour', 'Time', 'Noise & Grain', 'Stylize', 'Distort', 'Glitch', 'Impact', 'Lo-fi']
     expect(EFFECTS.filter((e) => !known.includes(e.category)).map((e) => e.id)).toEqual([])
     expect(libraryCategoryOf(effectById('grain')!)).toBe('texture')
     expect(effectsIn('texture').map((e) => e.name)).toEqual(['Blur', 'Grain', 'Mosaic'])
+    expect(effectsIn('impact').map((e) => e.name)).toEqual(['Echo', 'Glow', 'Shake', 'Strobe', 'Transform'])
   })
 
   it('reads its file back, skipping what’s damaged', () => {

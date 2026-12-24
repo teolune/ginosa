@@ -1,6 +1,8 @@
-# M19 · Effects, part 1 · Try this
+# M19 · Effects, parts 1 and 2 · Try this
 
 The effects menu remade after Output Portal's: picture tiles at the left, effects at the right. There's one entry per effect, with its presets in Effect Controls. **On the Beat** holds effects you drag onto Channel Rack channels, with a + to make your own. There's also a new **Blur** effect.
+
+Part 2 adds seven effects from your list: **RGB Split**, **Pixel Sort**, **Shake**, **Strobe**, **Glow**, **Echo** and **VHS & CRT**. If you've done part 1, skip to **The new effects**.
 
 This takes about 15 minutes. Use a project with a song on A1 and cubes on the Kick.
 
@@ -15,16 +17,21 @@ npm run snapshot -- --scenario effectsmenu
 open renders/ui/effectsmenu.png
 npm run snapshot -- --scenario beateffects
 cat renders/ui/beateffects.json
+npm run snapshot -- --scenario vfxsheet
+open renders/ui/vfxsheet.png
+npm run snapshot -- --scenario vfxsheet2
+open renders/ui/vfxsheet2.png
 npm start
 ```
 
-- [ ] `npm run check` ends with **Tests 542 passed (542)**.
+- [ ] `npm run check` ends with **Tests 551 passed (551)**.
 - [ ] `effectsmenu`: `"verdict":"pass"`, and `flashes` and `expected` are both 7, 25, 38. In the picture, the Kick channel is lit up because an effect is being held over it.
-- [ ] `beateffects`: `"verdict":"pass"`. For each of the 16 effects, `before` is close to 0 and `onHit` is clearly higher.
+- [ ] `beateffects`: `"verdict":"pass"`. For each of the 24 effects, `before` is close to 0 and `onHit` is clearly higher.
+- [ ] `vfxsheet.png` and `vfxsheet2.png` show your first Apple Log clip with every new effect and preset. Your clip is only read.
 
 ## The menu
 
-- [ ] Open **Add Effects** (Option+9). Seven tiles are at the left. Click each one: its effects show at the right.
+- [ ] Open **Add Effects** (Option+9). Nine tiles are at the left. Click each one: its effects show at the right.
 - [ ] Hover over an effect: the line at the bottom says what it does.
 - [ ] Click a star, then open **Favourites**: it's there. Click the star again and it's gone.
 - [ ] Search for `mosaic`: you get the ordinary one and the On the Beat one, each saying where it's from.
@@ -52,6 +59,17 @@ npm start
 - [ ] Save, then drag it onto the Kick. The exposure goes up by that much on each kick.
 - [ ] Make another with **Blur**, and one that goes down instead of up. **+ Another setting** moves two things at once.
 - [ ] Right-click one of yours to edit, duplicate or delete it. Open another project: yours are still there.
+
+## The new effects
+
+- [ ] **Glitch › Pixel Sort** on a clip. Step through its presets, then move **Darkest** and **Brightest**: they choose which parts melt.
+- [ ] **Glitch › RGB Split.** Try the **Toxic** and **3D Glasses** presets.
+- [ ] **Impact › Shake.** No black gaps show at the edges, even with **Earthquake**.
+- [ ] **Impact › Glow.** Lower **Threshold** and more of the picture glows. **Violet Haze** tints it.
+- [ ] **Impact › Echo** on someone moving against something dark: frozen copies stay behind them. For light backgrounds, use **Shadow Clones**.
+- [ ] **Impact › Strobe** flashes on 1/8 notes. Fast flashing can set off seizures, so warn viewers if you use a lot of it.
+- [ ] **Lo-fi › VHS & CRT.** Compare **Worn Out** and **Old Television**.
+- [ ] In **On the Beat**, drag **Shake** and **RGB Split** onto the Kick, and **Tape Tear (VHS)** onto the Clap. Play.
 
 ## Good to know
 

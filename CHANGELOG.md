@@ -1,5 +1,16 @@
 # Changelog
 
+## Seven new effects (M19 part 2, batch 1, 24 Dec 2026)
+
+- From your list (decision 141), in three groups; the menu has nine tiles now, with **Glitch** and **Lo-fi** new and Motion renamed **Impact**:
+  - **Glitch:** **RGB Split** pulls the colours apart, along a line or out from the centre. **Pixel Sort** melts stretches of the picture into streaks, between a darkest and a brightest you set, in any of four directions.
+  - **Impact:** **Shake** (motion blur, and mirrored edges so no gaps show), **Strobe** (white, black or negative; on a note, every few frames, or held on for a channel), **Glow** (tight and wide together, in its own colour or a tint) and **Echo** (frozen copies left behind a movement, every few frames or on a note).
+  - **Lo-fi:** **VHS & CRT** (wobble, a rolling tracking tear, colour bleed, noise and dropouts, scanlines, a curved screen).
+- They come with 30 presets, and eight new entries in **On the Beat**: Shake, Black Flash, White Flash, Glow, RGB Split, Pixel Sort, Tape Tear (VHS) and Echo.
+- Strobe's description says that fast flashing can set off seizures, so viewers should be warned.
+- **Measured:** `vfxgpu` (`"verdict":"pass"`): 40 settings on the GPU against CPU references. Time added to a 4K frame: from 0.8 ms (Strobe) to 9.5 ms (Echo, which took 4 to 9.5 ms over three runs); the rest are under 7.3 ms. `beateffects` (`"verdict":"pass"`): all 24 On the Beat effects change the picture on the hit and leave it alone before. `vfxsheet` and `vfxsheet2` draw every new preset on a moment of your own clip. Tests: 551 (9 new, on what the effects do).
+- **Not yet:** Blob Tracking, the last of this batch, waits for a reference of the look you want.
+
 ## The effects menu, and effects on the beat (M19 part 1, 23 Dec 2026)
 
 - **Add Effects, remade** (your request, after Output Portal's menu; decision 140): seven categories as picture tiles at the left (On the Beat, Favourites, Colour, Datamosh, Texture, Motion, Your Presets), and what's in the one you pick at the right. The pictures are drawn by ginosa in its own colours. A star beside anything puts it in Favourites, search looks through everything, and the line at the bottom says what the thing under the pointer does.

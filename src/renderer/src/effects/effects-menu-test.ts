@@ -68,7 +68,7 @@ export async function effectsMenuTest(finish: 'beat' | 'editor' | 'presets'): Pr
     return $$('.fx-list .fx-item[data-item]').map((i) => i.dataset['item']!)
   }
   const listed: string[] = []
-  for (const c of ['colour', 'time', 'texture', 'motion'] as const) {
+  for (const c of ['colour', 'time', 'glitch', 'impact', 'texture', 'lofi'] as const) {
     const items = await open(c)
     check(items.length === effectsIn(c).length, `${c} lists ${items.length} effects`)
     listed.push(...items)
@@ -241,11 +241,11 @@ export async function beatEffectsTest(): Promise<Record<string, unknown>> {
   if (!shot) throw new Error('the test clip is missing (npm run test-media)')
   const v1 = sequence().tracks.find((t) => t.kind === 'video')!.id
   dispatch(placeMedia({ mediaId: shot.id, sourceIn: 0, sourceOut: s(1.4), at: 0, videoTrackId: v1, audioTrackId: null, mode: 'overwrite' }))
-  // The whole picture slides sideways (about 12 px a frame), so Datamosh has motion to work with.
+  // The whole picture slides sideways (about 12 px a frame), so Datamosh has motion to work with, tilted so its bars aren't already in order for Pixel Sort.
   const position = { clipId: sequence().clips[0]!.id, effectId: null, param: 'position' }
   dispatch(setAnimated(position, true, 0))
   dispatch(setValue(position, [1380, 540], s(1.36)))
-  dispatch(setClipProperties([position.clipId], { motion: { scale: 160 } }))
+  dispatch(setClipProperties([position.clipId], { motion: { scale: 200, rotation: 24 } }))
   dispatch(setBeatGrid({ bpm: 120, downbeat: 0, beatsPerBar: 4 }))
   dispatch(addRackRows([STARTER_ROWS[0]!]))
   const kick = sequence().rack.rows[0]!.id
@@ -261,7 +261,11 @@ export async function beatEffectsTest(): Promise<Record<string, unknown>> {
     return (await window.ginosa.snapshot.analyseExport(path, xs))!.rows
   }
   const plain = await read('plain')
-  const difference = (rows: number[][][], frame: number) => rows[frame]!.reduce((sum, c, i) => sum + Math.max(...c.map((v, k) => Math.abs(v - plain[frame]![i]![k]!))), 0) / xs.length
+  // One with an Edge mask is measured where it shows: the outer 216 pixels at each side.
+  const difference = (rows: number[][][], frame: number, edges: boolean) => {
+    const at = xs.flatMap((x, i) => (edges && x > 216 && x < 1704 ? [] : [i]))
+    return at.reduce((sum, i) => sum + Math.max(...rows[frame]![i]!.map((v, k) => Math.abs(v - plain[frame]![i]![k]!))), 0) / at.length
+  }
   const reasons: string[] = []
   const results: Record<string, { before: number; onHit: number; after: number }> = {}
   for (const beat of BEAT_EFFECTS) {
@@ -269,9 +273,9 @@ export async function beatEffectsTest(): Promise<Record<string, unknown>> {
     const rows = await read(beat.id)
     projectController.undo()
     const round = (v: number) => Math.round(v * 1000) / 1000
-    const before = round(Math.max(...Array.from({ length: hit }, (_, j) => difference(rows, j))))
-    const onHit = round(Math.max(...Array.from({ length: 6 }, (_, j) => difference(rows, hit + j))))
-    results[beat.name] = { before, onHit, after: round(difference(rows, plain.length - 1)) }
+    const before = round(Math.max(...Array.from({ length: hit }, (_, j) => difference(rows, j, Boolean(beat.edgeMask)))))
+    const onHit = round(Math.max(...Array.from({ length: 6 }, (_, j) => difference(rows, hit + j, Boolean(beat.edgeMask)))))
+    results[beat.name] = { before, onHit, after: round(difference(rows, plain.length - 1, Boolean(beat.edgeMask))) }
     // Grain Burst rests at a fine 8% grain, and the measurement averages 12 pixels, so grain counts for less.
     const grain = beat.id === 'grain-burst'
     if (before > 0.012) reasons.push(`${beat.name} changes the picture before the hit (${before})`)

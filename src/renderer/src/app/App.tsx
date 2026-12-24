@@ -22,6 +22,7 @@ import { modulationUi } from '../audio/modulation-ui'
 import { keyframeController } from '../keyframes/keyframe-controller'
 import { addEffect, setEffectValues } from '@engine/timeline/effect-edits'
 import { applyBuiltinPreset } from '@engine/timeline/builtin-presets'
+import { vfxSheet } from '../effects/vfx-sheet'
 import { beatEffectsTest, effectsMenuTest } from '../effects/effects-menu-test'
 import { runEffectGpuTest } from '../playback/effect-gpu-test'
 import { runMaskGpuTest } from '../playback/mask-gpu-test'
@@ -29,6 +30,7 @@ import { runMatteGpuTest } from '../playback/matte-gpu-test'
 import { aiMatteRealTest, aiMatteTest, aiMatteUiTest } from '../playback/ai-matte-test'
 import { perfSliderExportTest, perfSliderTest } from '../playback/perf-slider-test'
 import { runColourLightGpuTest } from '../playback/colour-light-gpu-test'
+import { runVfxGpuTest } from '../playback/vfx-gpu-test'
 import { runGradientMapGpuTest } from '../playback/gradient-map-gpu-test'
 import { runLookLutGpuTest } from '../playback/look-lut-gpu-test'
 import { runDatamoshGpuTest } from '../playback/datamosh-gpu-test'
@@ -768,6 +770,20 @@ async function runSnapshotScenario(scenario: string): Promise<void> {
       await window.ginosa.snapshot.report(await effectsMenuTest(finish).catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
       timelineController.zoomToFit()
       await wait(600)
+      break
+    }
+    case 'vfxsheet':
+    case 'vfxsheet2': {
+      // M19 part 2: the new effects and their presets on a moment of your own footage (read only), side by side.
+      await mediaController.importPaths((await window.ginosa.snapshot.referenceClips()).slice(0, 1), null)
+      for (let i = 0; i < 40 && !projectController.project?.media.every((m) => mediaController.get(m.id).status !== 'checking'); i++) await wait(500)
+      await window.ginosa.snapshot.report(await vfxSheet(scenario === 'vfxsheet' ? 0 : 1).catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
+      await wait(500)
+      break
+    }
+    case 'vfxgpu': {
+      // M19 part 2: the new effects on the GPU against their CPU references, and their time at 4K.
+      await window.ginosa.snapshot.report(await runVfxGpuTest().catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
       break
     }
     case 'beateffects': {

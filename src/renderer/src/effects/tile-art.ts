@@ -125,8 +125,42 @@ const DRAW: Record<LibraryCategory, Draw> = {
       x += size
     }
   },
+  // A round light, its colours pulled apart, with strips of it slipping sideways.
+  glitch(c, r) {
+    c.fillStyle = '#0c0a12'
+    c.fillRect(0, 0, W, H)
+    c.globalCompositeOperation = 'lighter'
+    for (const [dx, colour] of [[-15, 'rgb(225, 45, 95)'], [0, 'rgb(70, 60, 210)'], [15, 'rgb(35, 170, 190)']] as const) {
+      c.strokeStyle = colour
+      c.lineWidth = 17
+      for (const radius of [38, 78]) {
+        c.beginPath()
+        c.arc(W * 0.62 + dx, H * 0.5, radius, 0, Math.PI * 2)
+        c.stroke()
+      }
+    }
+    c.globalCompositeOperation = 'source-over'
+    for (let i = 0; i < 11; i++) {
+      const y = Math.floor(r() * H)
+      const h = Math.floor(3 + r() * 17)
+      c.drawImage(c.canvas, 0, y, W, h, Math.round((r() - 0.5) * 130), y, W, h)
+    }
+  },
+  // A tube screen: lines, a rolling tear and a soft glow in the middle.
+  lofi(c, r) {
+    c.fillStyle = '#0a0a10'
+    c.fillRect(0, 0, W, H)
+    glow(c, W * 0.55, H * 0.45, 230, 'rgba(120, 105, 200, 0.75)')
+    glow(c, W * 0.7, H * 0.7, 130, 'rgba(70, 160, 170, 0.4)')
+    for (let y = 120; y < 152; y += 2) {
+      c.fillStyle = `rgba(225, 215, 255, ${0.12 + r() * 0.5})`
+      c.fillRect(r() * W * 0.7, y, 30 + r() * 190, 1.5)
+    }
+    c.fillStyle = 'rgba(5, 4, 10, 0.6)'
+    for (let y = 0; y < H; y += 5) c.fillRect(0, y, W, 2.4)
+  },
   // One frame, turned and pulled closer again and again.
-  motion(c) {
+  impact(c) {
     wash(c, '#191430', '#0d0a14')
     c.translate(W * 0.6, H * 0.52)
     for (let i = 0; i < 22; i++) {

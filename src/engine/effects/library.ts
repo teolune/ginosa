@@ -6,20 +6,22 @@ import type { EffectManifest, ParamValue } from './types'
  * The effects menu (M19, decision 140): its categories (the tiles), what's in each, and what it
  * remembers for every project: favourites and the beat effects you made.
  */
-export type LibraryCategory = 'beat' | 'favourites' | 'colour' | 'time' | 'texture' | 'motion' | 'presets'
+export type LibraryCategory = 'beat' | 'favourites' | 'colour' | 'time' | 'glitch' | 'impact' | 'texture' | 'lofi' | 'presets'
 
 export const LIBRARY_CATEGORIES: ReadonlyArray<{ id: LibraryCategory; name: string; description: string }> = [
   { id: 'beat', name: 'On the Beat', description: 'Effects for the Channel Rack: drag one onto a channel and every cube sets it off.' },
   { id: 'favourites', name: 'Favourites', description: 'Everything you gave a star.' },
   { id: 'colour', name: 'Colour', description: 'Light, colour and looks.' },
   { id: 'time', name: 'Datamosh', description: 'Datamosh, feedback and time.' },
+  { id: 'glitch', name: 'Glitch', description: 'Pictures that come apart.' },
+  { id: 'impact', name: 'Impact', description: 'Shakes, flashes, glows and moves: the ones that hit.' },
   { id: 'texture', name: 'Texture', description: 'Grain, blocks and blur.' },
-  { id: 'motion', name: 'Motion', description: 'Moving, sizing and turning the picture.' },
+  { id: 'lofi', name: 'Lo-fi', description: 'Old tapes, screens and cameras.' },
   { id: 'presets', name: 'Your Presets', description: 'Stacks of effects you saved from Effect Controls.' }
 ]
 
 /** Which tile each manifest category belongs to. */
-const TILE_OF: Record<string, LibraryCategory> = { 'Colour & Light': 'colour', Colour: 'colour', Time: 'time', 'Noise & Grain': 'texture', Stylize: 'texture', Distort: 'motion' }
+const TILE_OF: Record<string, LibraryCategory> = { 'Colour & Light': 'colour', Colour: 'colour', Time: 'time', 'Noise & Grain': 'texture', Stylize: 'texture', Glitch: 'glitch', Impact: 'impact', Distort: 'impact', 'Lo-fi': 'lofi' }
 
 export function libraryCategoryOf(effect: EffectManifest): LibraryCategory {
   return TILE_OF[effect.category] ?? 'texture'
