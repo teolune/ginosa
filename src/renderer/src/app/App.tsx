@@ -773,11 +773,12 @@ async function runSnapshotScenario(scenario: string): Promise<void> {
       break
     }
     case 'vfxsheet':
-    case 'vfxsheet2': {
+    case 'vfxsheet2':
+    case 'vfxsheet3': {
       // M19 part 2: the new effects and their presets on a moment of your own footage (read only), side by side.
       await mediaController.importPaths((await window.ginosa.snapshot.referenceClips()).slice(0, 1), null)
       for (let i = 0; i < 40 && !projectController.project?.media.every((m) => mediaController.get(m.id).status !== 'checking'); i++) await wait(500)
-      await window.ginosa.snapshot.report(await vfxSheet(scenario === 'vfxsheet' ? 0 : 1).catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
+      await window.ginosa.snapshot.report(await vfxSheet(scenario === 'vfxsheet' ? 0 : scenario === 'vfxsheet2' ? 1 : 2).catch((error: Error) => ({ verdict: 'fail', error: error.message, stack: error.stack })))
       await wait(500)
       break
     }

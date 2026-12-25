@@ -1,4 +1,5 @@
 import type { EffectClock, ParamValue } from '@engine/effects/types'
+import { blobDraw, blobTrack, type BlobState } from '../../../effects/blob-tracking/reference'
 import { echoReference, type EchoState } from '../../../effects/echo/reference'
 import { glowReference } from '../../../effects/glow/reference'
 import { pixelSortReference } from '../../../effects/pixel-sort/reference'
@@ -14,7 +15,7 @@ import { TemporalStore } from './temporal'
 
 /**
  * M19 part 2's effects (RGB Split, Shake, Strobe, Glow, Echo, VHS & CRT, Pixel Sort) on the GPU against
- * their CPU references, on a picture with shapes, gradients and fine detail; then each one's time at 4K.
+ * their CPU references, and Blob Tracking frame after frame, on a picture with shapes, gradients and fine detail; then each one's time at 4K.
  */
 const W = 480
 const H = 270
@@ -84,13 +85,16 @@ export async function runVfxGpuTest() {
   })
   const upload = async (rgba: Uint8ClampedArray<ArrayBuffer>, width: number, height: number) => compositor.imageTexture(await createImageBitmap(new ImageData(rgba, width, height)))
   /** `loose`: the share of pixels allowed past the limit (hard edges that land between two pixels). */
-  const compare = (name: string, got: Float32Array, want: Reference, limit = 0.012, loose = 0) => {
+  /** `near`: a pixel may match any neighbour of the one expected (boxes may land part of a pixel apart). */
+  const compare = (name: string, got: Float32Array, want: Reference, limit = 0.012, loose = 0, near = false) => {
     let [error, sum, off, n] = [0, 0, 0, 0]
     let where = ''
     for (let y = 0; y < H; y += 2)
       for (let x = y % 4 ? 1 : 0; x < W; x += 2) {
         const w = want(x, y)
-        const e = Math.max(...[0, 1, 2].map((k) => Math.abs(got[(y * W + x) * 4 + k]! - w[k]!)))
+        const from = (c: readonly number[]) => Math.max(...[0, 1, 2].map((k) => Math.abs(got[(y * W + x) * 4 + k]! - c[k]!)))
+        let e = from(w)
+        if (near && e > limit) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) e = Math.min(e, from(want(x + i, y + j)))
         sum += e
         n++
         if (!(e <= limit)) {
@@ -158,6 +162,71 @@ export async function runVfxGpuTest() {
     store.clear()
   }
   for (const f of frames) f.texture.destroy()
+
+  // Blob Tracking, frame after frame: five things moving their own ways on a plain ground. Everything drawn
+  // sits on the tracking, so a box that strays, or picks another target, shows. Lines and letters have hard
+  // edges, so a match within a pixel counts, and two pixels in a thousand may miss.
+  const scene = (n: number) => {
+    const out = new Uint8ClampedArray(W * H * 4)
+    const things = [
+      { x: 60 + n * 4, y: 60 + n, r: 13, c: [240, 70, 50] },
+      { x: 400 - n * 3, y: 90, r: 17, c: [250, 245, 230] },
+      { x: 220 + Math.sin(n / 5) * 40, y: 190, r: 11, c: [60, 230, 120] },
+      { x: 330, y: 210 - n * 2, r: 15, c: [90, 120, 250] },
+      { x: 90, y: 215, r: 10, c: [235, 200, 60] }
+    ]
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const hit = things.find((t) => Math.hypot(x - t.x, y - t.y) < t.r)
+        out.set([...(hit?.c ?? [48 + x / 16, 46, 60]), 255], (y * W + x) * 4)
+      }
+    return out
+  }
+  const shots = await Promise.all(Array.from({ length: 24 }, async (_, n) => ({ image: reference(scene(n)), texture: await upload(scene(n), W, H) })))
+  for (const [name, params] of [
+    ['blobs, as they come', {}],
+    ['blobs, movement, corners, chain, only the boxes', { follow: 'movement', shape: 'corners', lines: 'chain', outside: 'black', thickness: 6, text: 3 }],
+    ['blobs, bright, circles, web, zoomed', { follow: 'bright', shape: 'circle', lines: 'web', inside: 'zoom', colour: 'red', thickness: 8 }],
+    ['blobs, green things, negative', { follow: 'colour', hue: 145, inside: 'negative', shape: 'boxcross', size: 18, labels: 'position' }],
+    ['blobs, dark on, pixelated, mono outside, letting go', { life: 6, inside: 'pixels', outside: 'mono', colour: 'negative', steady: 20 }]
+  ] as Array<[string, Record<string, ParamValue>]>) {
+    const store = new TemporalStore(device, 25)
+    let state: BlobState | null = null
+    for (let n = 0; n < shots.length; n++) {
+      const effect: GpuEffect = { ...fx('blob-tracking', params, clock(n)), state: store.state('clip:blobs', name, n) }
+      const got = compositor.render([step(shots[n]!.texture, W, H, [effect])], 1)
+      state = blobTrack(shots[n]!.image, state, effect.params)
+      if (n === 0 || n === 9 || n === 23) {
+        const boxes = state.slots.filter((s) => s.strength > 0).length
+        compare(`${name}, frame ${n} (${boxes} boxes)`, await readPicture(device, got), blobDraw(shots[n]!.image, state, effect.params), 0.1, 0.002, true)
+      }
+    }
+    store.clear()
+  }
+  // The recipe in Outside's help: a copy of the clip on the track above with any effect, then Blob Tracking on
+  // See-through. Inside the boxes the effect shows; outside, the clip beneath.
+  {
+    const store = new TemporalStore(device, 25)
+    const params = { outside: 'clear', shape: 'none', labels: 'none', lines: 'none', size: 20 }
+    let state: BlobState | null = null
+    for (let n = 0; n < 12; n++) {
+      const blobs: GpuEffect = { ...fx('blob-tracking', params, clock(n)), state: store.state('clip:recipe', 'recipe', n) }
+      const got = compositor.render([step(shots[n]!.texture, W, H, []), step(shots[n]!.texture, W, H, [fx('invert', {}, clock(n)), blobs])], 1)
+      const inverted: RefImage = { width: W, height: H, rgba: shots[n]!.image.rgba.map((v, i) => (i % 4 === 3 ? v : 1 - v)) }
+      state = blobTrack(inverted, state, blobs.params)
+      if (n < 11) continue
+      const top = blobDraw(inverted, state, blobs.params)
+      let inside = 0
+      compare('any effect only inside the boxes, over the clip beneath', await readPicture(device, got), (x, y) => {
+        const [c, i] = [top(x, y), (Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))) * 4]
+        if (c[3] > 0.5) inside++
+        return c[3] > 0.5 ? c : [shots[n]!.image.rgba[i]!, shots[n]!.image.rgba[i + 1]!, shots[n]!.image.rgba[i + 2]!, 1]
+      }, 0.05, 0.002, true)
+      if (inside < 200) checks.push({ name: 'the recipe had boxes to look inside', error: 1, mean: 0, limit: 0, off: 0, where: `${inside} pixels` })
+    }
+    store.clear()
+  }
+  for (const f of shots) f.texture.destroy()
   texture.destroy()
 
   // Speed, each alone on a 4K frame.
@@ -175,11 +244,13 @@ export async function runVfxGpuTest() {
     ['glow, widest', 'glow', { radius: 100 }],
     ['echo', 'echo', {}],
     ['VHS', 'vhs', {}],
+    ['blob tracking', 'blob-tracking', {}],
+    ['blob tracking, 32 boxes in a web', 'blob-tracking', { count: 32, size: 5, lines: 'web' }],
     ['pixel sort 30%', 'pixel-sort', {}],
     ['pixel sort 100% of everything', 'pixel-sort', { streak: 100, low: 0, high: 100 }],
     ['pixel sort 4%', 'pixel-sort', { streak: 4 }]
   ] as Array<[string, string | null, Record<string, ParamValue>]>) {
-    const render = (n: number) => compositor.render([step(big, 3840, 2160, id ? [{ ...fx(id, params, clock(n)), ...(id === 'echo' ? { state: store.state('clip:echo', 'speed', n) } : {}) }] : [])], 1)
+    const render = (n: number) => compositor.render([step(big, 3840, 2160, id ? [{ ...fx(id, params, clock(n)), ...(id === 'echo' || id === 'blob-tracking' ? { state: store.state(`clip:${id}`, name, n) } : {}) }] : [])], 1)
     render(0)
     await device.queue.onSubmittedWorkDone()
     const start = performance.now()

@@ -2,7 +2,7 @@
 
 The effects menu remade after Output Portal's: picture tiles at the left, effects at the right. There's one entry per effect, with its presets in Effect Controls. **On the Beat** holds effects you drag onto Channel Rack channels, with a + to make your own. There's also a new **Blur** effect.
 
-Part 2 adds seven effects from your list: **RGB Split**, **Pixel Sort**, **Shake**, **Strobe**, **Glow**, **Echo** and **VHS & CRT**. If you've done part 1, skip to **The new effects**.
+Part 2 adds seven effects from your list: **RGB Split**, **Pixel Sort**, **Shake**, **Strobe**, **Glow**, **Echo** and **VHS & CRT**, and then **Blob Tracking**. If you've done part 1, skip to **The new effects**.
 
 This takes about 15 minutes. Use a project with a song on A1 and cubes on the Kick.
 
@@ -21,13 +21,15 @@ npm run snapshot -- --scenario vfxsheet
 open renders/ui/vfxsheet.png
 npm run snapshot -- --scenario vfxsheet2
 open renders/ui/vfxsheet2.png
+npm run snapshot -- --scenario vfxsheet3
+open renders/ui/vfxsheet3.png
 npm start
 ```
 
-- [ ] `npm run check` ends with **Tests 551 passed (551)**.
+- [ ] `npm run check` ends with **Tests 558 passed (558)**.
 - [ ] `effectsmenu`: `"verdict":"pass"`, and `flashes` and `expected` are both 7, 25, 38. In the picture, the Kick channel is lit up because an effect is being held over it.
-- [ ] `beateffects`: `"verdict":"pass"`. For each of the 24 effects, `before` is close to 0 and `onHit` is clearly higher.
-- [ ] `vfxsheet.png` and `vfxsheet2.png` show your first Apple Log clip with every new effect and preset. Your clip is only read.
+- [ ] `beateffects`: `"verdict":"pass"`. For each of the 26 effects, `before` is close to 0 and `onHit` is higher. The two Blob ones draw thin lines, so look at their `drawn` instead: places changed before, on and after the hit, such as 0, 7, 0.
+- [ ] `vfxsheet.png`, `vfxsheet2.png` and `vfxsheet3.png` show your first Apple Log clip with every new effect and preset. Your clip is only read.
 
 ## The menu
 
@@ -71,8 +73,18 @@ npm start
 - [ ] **Lo-fi › VHS & CRT.** Compare **Worn Out** and **Old Television**.
 - [ ] In **On the Beat**, drag **Shake** and **RGB Split** onto the Kick, and **Tape Tear (VHS)** onto the Clap. Play.
 
+## Blob Tracking
+
+- [ ] **Glitch › Blob Tracking** on a clip with things moving in it. Play: each box stays on its thing and keeps its number.
+- [ ] Step through the presets. **Magnifier** shows a close-up in each box; **Only the Boxes** blacks out the rest.
+- [ ] **Follow:** try **Movement**, then **A colour** and turn **Hue** to something in the shot.
+- [ ] White boxes get lost on bright areas: set **Colour** to **Negative of the picture**.
+- [ ] Drag **On the Beat › Blob Boxes** onto the Kick. Every kick, boxes snap onto new things, hold a moment and go.
+- [ ] An effect only inside the boxes: copy a clip onto the track above, put **Datamosh** on the copy, then **Blob Tracking** under it with **Outside** on **See-through**.
+
 ## Good to know
 
+- Blob Tracking starts from the beginning of its clip or layer, as Datamosh does, so jumping far into a long one takes a moment to catch up while paused.
 - An effect dropped on a channel goes over everything below it, for the whole song. To put one on just some clips, select them, then double-click the channel's name › **+ New effect…**.
 - If you add footage or song past the end of a channel's layer, stretch the layer to cover it. The next effect you drop there starts a new layer otherwise.
 - How long each hit lasts is the channel's **fall**, shown beside the linked value in Effect Controls (150 ms at first). For Datamosh, a longer fall is a longer mosh.

@@ -45,6 +45,9 @@ export const MIX_PARAM = 'mix'
  */
 const MOSH: BeatMove = { param: 'leak', amount: -300 }
 
+/** How Blob Tracking hits: new targets, and Amount three times past full, so the boxes hold before they fade (as MOSH does). */
+const BLOBS: BeatMove[] = [{ param: 'amount', amount: 300 }, { param: 'retarget', amount: 100 }]
+
 export const BEAT_EFFECTS: readonly BeatEffect[] = [
   { id: 'flash', name: 'Flash', description: 'The picture jumps 2 stops brighter and falls back.', effectId: 'basic-correction', rest: {}, moves: [{ param: 'exposure', amount: 2 }] },
   { id: 'blackout', name: 'Blackout', description: 'Dips almost to black.', effectId: 'basic-correction', rest: {}, moves: [{ param: 'exposure', amount: -5 }] },
@@ -59,6 +62,8 @@ export const BEAT_EFFECTS: readonly BeatEffect[] = [
   { id: 'pixel-sort', name: 'Pixel Sort', description: 'The picture melts into streaks, which draw back in.', effectId: 'pixel-sort', rest: { streak: 0, low: 12, high: 95 }, moves: [{ param: 'streak', amount: 45 }] },
   { id: 'tape-tear', name: 'Tape Tear (VHS)', description: 'The tape jumps: torn lines, snow and smeared colour.', effectId: 'vhs', rest: { wobble: 0, tracking: 0, bleed: 0, soft: 0, noise: 0, fade: 0 }, moves: [{ param: 'tracking', amount: 100 }, { param: 'wobble', amount: 100 }, { param: 'bleed', amount: 80 }] },
   { id: 'echo', name: 'Echo', description: 'Frozen copies flash up behind the movement.', effectId: 'echo', rest: { amount: 0, every: 3 }, moves: [{ param: 'amount', amount: 100 }] },
+  { id: 'blob-boxes', name: 'Blob Boxes', description: 'Tracking boxes snap onto new things on every hit, hold a moment and go.', effectId: 'blob-tracking', rest: { amount: 0 }, moves: BLOBS },
+  { id: 'blob-lenses', name: 'Blob Close-ups', description: 'A few boxes flash up on new things, each zoomed in.', effectId: 'blob-tracking', rest: { amount: 0, count: 6, size: 24, inside: 'zoom', zoom: 220, thickness: 3, labels: 'id' }, moves: BLOBS },
   { id: 'mosaic', name: 'Mosaic', description: 'Breaks into blocks 6% of the picture’s height, which shrink away.', effectId: 'mosaic', rest: { cellSize: 0 }, moves: [{ param: 'cellSize', amount: 6 }] },
   { id: 'blur', name: 'Blur', description: 'Goes out of focus and snaps back.', effectId: 'blur', rest: { amount: 0 }, moves: [{ param: 'amount', amount: 30 }] },
   { id: 'whip', name: 'Whip', description: 'A sideways smear, like a fast pan.', effectId: 'blur', rest: { amount: 0, direction: 'horizontal' }, moves: [{ param: 'amount', amount: 60 }] },

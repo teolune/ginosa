@@ -17,7 +17,8 @@ import { timelineController } from '../timeline/timeline-controller'
  */
 const SHEETS = [
   ['rgb-split', 'glow', 'vhs', 'strobe'],
-  ['pixel-sort', 'shake', 'echo']
+  ['pixel-sort', 'shake', 'echo'],
+  ['blob-tracking']
 ]
 
 export async function vfxSheet(which: number): Promise<Record<string, unknown>> {
@@ -37,7 +38,7 @@ export async function vfxSheet(which: number): Promise<Record<string, unknown>> 
   const c = sheet.getContext('2d')!
   const { width, height } = sequence().settings
   const list = SHEETS[which]!.flatMap((id) => effectLooks(id, { width, height }).map((look) => ({ id, look })))
-  const columns = which === 0 ? 5 : 4
+  const columns = [5, 4, 3][which]!
   const rows = Math.ceil((list.length + (which === 1 ? 4 : 1)) / columns)
   const cell = { w: sheet.width / columns, h: sheet.height / rows }
   const draw = async (index: number, label: string, at = 2) => {

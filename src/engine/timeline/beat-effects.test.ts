@@ -155,6 +155,12 @@ describe('beat effects (M19, decision 140)', () => {
           expect(move.amount).toBe(-300)
           continue
         }
+        // Blob Tracking's boxes stay up for a moment the same way.
+        if (b.effectId === 'blob-tracking' && move.param === 'amount') {
+          expect(restValue(manifest, b, 'amount'), b.name).toBe(0)
+          expect(move.amount).toBe(300)
+          continue
+        }
         const spec = manifest.params.find((p) => p.id === move.param)
         const full = restValue(manifest, b, move.param) + move.amount
         const [lo, hi] = move.param === 'mix' ? [0, 100] : spec?.type === 'number' ? [spec.min, spec.max] : spec?.type === 'steps' ? [0, spec.steps.length - 1] : [-360, 360]

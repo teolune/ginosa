@@ -1,5 +1,17 @@
 # Changelog
 
+## Blob Tracking (M19 part 2, 25 Dec 2026)
+
+- **Blob Tracking** (Glitch; the last of batch 1, decision 141): up to 32 boxes lock onto things in the picture and follow them, each with its own number, its real coordinates and lines to the others. The look is thin white boxes, small numbers and joining lines, as no reference had been picked; other looks are its settings and presets.
+  - **Follow:** what stands out, movement, bright parts, dark parts, or a colour you choose. Box Size says how big a thing to look for, and each box fits itself to what it's on.
+  - **Look:** boxes, corners, crosses, circles or nothing; number, coordinates, both or neither; lines to the nearest, in number order, or a web; seven colours, one of them the negative of the picture, which shows on anything.
+  - **Inside** the boxes: the picture, negative, black and white, pixelated, zoomed in or solid. **Outside:** the picture, black, black and white, or see-through, which lets any effect run only inside the boxes (its help says how).
+  - **New Targets** makes every box let go and find something else as it rises, and **Let Go After** does it on its own.
+  - Eight presets: Surveillance, Data Web, Magnifier, Censor, Only the Boxes, Negative Boxes, Red Targets and Twitchy.
+- Two new entries in **On the Beat**: **Blob Boxes** (boxes snap onto new things on every hit, hold and go) and **Blob Close-ups** (a few, each zoomed in).
+- The tracking is real and needs no baking: every box keeps its slot, and its number, from frame to frame on the graphics chip, and the preview and the export go through the same steps. Like Datamosh, it starts at the beginning of its clip or layer, so jumping far into a long one takes a moment to catch up.
+- **Measured:** `vfxgpu` (`"verdict":"pass"`, 56 checks): five looks followed for 24 frames against a CPU reference, and an effect run only inside the boxes. It adds 7 ms to a 4K frame, 10 ms with 32 boxes in a web. `beateffects` (`"verdict":"pass"`, 26 effects). `vfxsheet3` draws every preset on your own clip. Tests: 558 (7 new: boxes keep their things and numbers as they pass one another, let go, find the same things at preview size, and print the right coordinates).
+
 ## Seven new effects (M19 part 2, batch 1, 24 Dec 2026)
 
 - From your list (decision 141), in three groups; the menu has nine tiles now, with **Glitch** and **Lo-fi** new and Motion renamed **Impact**:
@@ -9,7 +21,6 @@
 - They come with 30 presets, and eight new entries in **On the Beat**: Shake, Black Flash, White Flash, Glow, RGB Split, Pixel Sort, Tape Tear (VHS) and Echo.
 - Strobe's description says that fast flashing can set off seizures, so viewers should be warned.
 - **Measured:** `vfxgpu` (`"verdict":"pass"`): 40 settings on the GPU against CPU references. Time added to a 4K frame: from 0.8 ms (Strobe) to 9.5 ms (Echo, which took 4 to 9.5 ms over three runs); the rest are under 7.3 ms. `beateffects` (`"verdict":"pass"`): all 24 On the Beat effects change the picture on the hit and leave it alone before. `vfxsheet` and `vfxsheet2` draw every new preset on a moment of your own clip. Tests: 551 (9 new, on what the effects do).
-- **Not yet:** Blob Tracking, the last of this batch, waits for a reference of the look you want.
 
 ## The effects menu, and effects on the beat (M19 part 1, 23 Dec 2026)
 

@@ -252,7 +252,7 @@ export async function beatEffectsTest(): Promise<Record<string, unknown>> {
   // One hit, at 0.75 s: frame 19 at 25 fps.
   dispatch(setRackCubes(sequence().rack.sections[0]!.id, kick, [6], true))
   const hit = Math.ceil(0.75 / (frameTicks(sequence()) / s(1)) - 1e-9)
-  const xs = Array.from({ length: 64 }, (_, i) => 15 + i * 30)
+  const xs = Array.from({ length: 318 }, (_, i) => 6 + i * 6)
   const settings: ExportSettings = { format: 'h264', container: 'mp4', bitrateMbps: 60, keyframeSeconds: 1 }
   const read = async (name: string) => {
     modulationController.refresh()
@@ -266,8 +266,10 @@ export async function beatEffectsTest(): Promise<Record<string, unknown>> {
     const at = xs.flatMap((x, i) => (edges && x > 216 && x < 1704 ? [] : [i]))
     return at.reduce((sum, i) => sum + Math.max(...rows[frame]![i]!.map((v, k) => Math.abs(v - plain[frame]![i]![k]!))), 0) / at.length
   }
+  // Blob Tracking draws thin lines: there it's how many places changed a lot, not how much all of them did.
+  const drawn = (rows: number[][][], frame: number) => xs.filter((_, i) => Math.max(...rows[frame]![i]!.map((v, k) => Math.abs(v - plain[frame]![i]![k]!))) > 0.15).length
   const reasons: string[] = []
-  const results: Record<string, { before: number; onHit: number; after: number }> = {}
+  const results: Record<string, { before: number; onHit: number; after: number; drawn?: [number, number, number] }> = {}
   for (const beat of BEAT_EFFECTS) {
     if (!effectsController.putOnChannel(kick, beat)) throw new Error(`${beat.name}: ${projectController.lastError}`)
     const rows = await read(beat.id)
@@ -278,6 +280,13 @@ export async function beatEffectsTest(): Promise<Record<string, unknown>> {
     results[beat.name] = { before, onHit, after: round(difference(rows, plain.length - 1, Boolean(beat.edgeMask))) }
     // Grain Burst rests at a fine 8% grain, and the measurement averages 12 pixels, so grain counts for less.
     const grain = beat.id === 'grain-burst'
+    if (beat.effectId === 'blob-tracking') {
+      const most = (from: number, to: number) => Math.max(...Array.from({ length: to - from }, (_, j) => drawn(rows, from + j)))
+      const seen: [number, number, number] = [most(0, hit), most(hit, hit + 6), drawn(rows, plain.length - 1)]
+      results[beat.name]!.drawn = seen
+      if (seen[0] > 0 || seen[1] < 4 || seen[2] > 0) reasons.push(`${beat.name} drew at ${seen.join(', ')} places before, on and after the hit`)
+      continue
+    }
     if (before > 0.012) reasons.push(`${beat.name} changes the picture before the hit (${before})`)
     if (grain ? onHit < before * 3 : onHit < 0.03) reasons.push(`${beat.name} hardly shows on the hit (${onHit})`)
   }
